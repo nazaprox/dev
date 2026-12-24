@@ -25,3 +25,14 @@ describe('taquinLogic', () => {
     expect(isSolved(board)).toBe(false)
   })
 })
+
+describe('taquin sur toutes les tailles', () => {
+  for (const size of [3, 4, 5, 6, 7]) {
+    it(`mélange une grille ${size}x${size} sans perdre de tuile`, () => {
+      const board = shuffle(size)
+      expect(board).toHaveLength(size * size)
+      expect([...board].sort((a, b) => a - b)).toEqual([...solvedBoard(size)].sort((a, b) => a - b))
+      expect(isSolved(board)).toBe(false)
+    })
+  }
+})

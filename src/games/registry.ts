@@ -12,7 +12,7 @@ export const games: GameInfo[] = [
   },
   {
     slug: 'taquin',
-    name: 'Taquin 4x4',
-    description: 'Remets les tuiles colorées dans l’ordre en les glissant vers la case vide.',
+    name: 'Taquin',
+    description: 'Grilles de 3x3 à 7x7 : remets les tuiles colorées dans l’ordre.',
   },
 ]
