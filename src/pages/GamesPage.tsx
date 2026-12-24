@@ -1,3 +1,4 @@
+import AdSlot from '../components/AdSlot'
 import GameCard from '../components/GameCard'
 import { games } from '../games/registry'
 
@@ -10,6 +11,7 @@ export default function GamesPage() {
           <GameCard key={game.slug} game={game} />
         ))}
       </div>
+      <AdSlot />
     </section>
   )
 }

@@ -1,42 +1,35 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { useBest } from '../hooks/useBest'
+import { useTimer } from '../hooks/useTimer'
+import { formatTime } from '../utils/score'
 import TaquinBoard from '../games/taquin/TaquinBoard'
 import { isSolved, moveTile, shuffle, solvedBoard, type Board } from '../games/taquin/taquinLogic'
 
 const SIZES = [3, 4, 5, 6, 7] as const
 
-function formatTime(totalSeconds: number): string {
-  const minutes = Math.floor(totalSeconds / 60)
-  const seconds = totalSeconds % 60
-  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
-}
-
 export default function TaquinPage() {
   const [size, setSize] = useState<number>(4)
   const [board, setBoard] = useState<Board>(() => solvedBoard(4))
   const [moves, setMoves] = useState(0)
-  const [seconds, setSeconds] = useState(0)
   const [playing, setPlaying] = useState(false)
 
   const solved = playing && isSolved(board)
 
-  useEffect(() => {
-    if (!playing || solved) return
-    const id = window.setInterval(() => setSeconds((s) => s + 1), 1000)
-    return () => window.clearInterval(id)
-  }, [playing, solved])
+  const { seconds, reset } = useTimer(playing && !solved)
+  const best = useBest(`taquin-${size}`, solved, seconds)
 
   function resetFor(nextSize: number) {
     setSize(nextSize)
     setBoard(solvedBoard(nextSize))
     setMoves(0)
-    setSeconds(0)
+    reset()
     setPlaying(false)
   }
 
   function newGame() {
     setBoard(shuffle(size))
     setMoves(0)
-    setSeconds(0)
+    reset()
     setPlaying(true)
   }
 
@@ -86,6 +79,10 @@ export default function TaquinPage() {
           <p className="mt-1 font-mono text-2xl font-bold tabular-nums">{formatTime(seconds)}</p>
         </div>
       </div>
+
+      <p className="text-sm text-slate-400">
+        Record {size}×{size} : {best === null ? '—' : formatTime(best)}
+      </p>
 
       <TaquinBoard board={board} size={size} onTileClick={handleTileClick} />
 

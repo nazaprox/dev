@@ -1,32 +1,11 @@
-# React + TypeScript + Vite
+# Hub Casse-tête
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Rubik’s cube 3x3 et taquin 3x3 à 7x7, jouables hors ligne (PWA).
 
-Currently, two official plugins are available:
+- `npm run dev` : développement
+- `npm test` : tests
+- `npm run build` : build dans `dist/`
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Déploiement : Cloudflare Pages à chaque push sur `main`.
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
-```
-
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Publicité : définir `VITE_ADSENSE_CLIENT` et `VITE_ADSENSE_SLOT` dans les variables de build Cloudflare.

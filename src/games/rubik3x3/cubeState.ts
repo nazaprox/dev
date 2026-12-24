@@ -31,10 +31,19 @@ function rotate([x, y, z]: Vec, axis: number): Vec {
   return [-y, x, z]
 }
 
-export function applyMove(cube: Cubie[], move: string): Cubie[] {
+export function moveInfo(move: string) {
   const [axis, layer, base] = MOVES[move[0]]
   const factor = move[1] === "'" ? 3 : move[1] === '2' ? 2 : 1
-  const turns = (base * factor) % 4
+  return { axis, layer, turns: (base * factor) % 4 }
+}
+
+export function inverseMove(move: string): string {
+  if (move[1] === '2') return move
+  return move[1] === "'" ? move[0] : `${move}'`
+}
+
+export function applyMove(cube: Cubie[], move: string): Cubie[] {
+  const { axis, layer, turns } = moveInfo(move)
   return cube.map((cubie) => {
     if (cubie.pos[axis] !== layer) return cubie
     let { pos, stickers } = cubie

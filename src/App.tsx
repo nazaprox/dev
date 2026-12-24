@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route } from 'react-router'
 import Layout from './components/Layout'
 import HomePage from './pages/HomePage'
 import GamesPage from './pages/GamesPage'
+import NotFoundPage from './pages/NotFoundPage'
 import TaquinPage from './pages/TaquinPage'
 
 const CubePage = lazy(() => import('./pages/CubePage'))
@@ -23,6 +24,7 @@ export default function App() {
               </Suspense>
             }
           />
+          <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>
     </BrowserRouter>
