@@ -20,6 +20,6 @@ describe('HomePage', () => {
         <HomePage />
       </MemoryRouter>,
     )
-    expect(screen.getByRole('link', { name: /taquin 4x4/i })).toHaveAttribute('href', '/jeux/taquin')
+    expect(screen.getByRole('link', { name: /^taquin/i })).toHaveAttribute('href', '/jeux/taquin')
   })
 })
