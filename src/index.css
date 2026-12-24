@@ -1,0 +1,10 @@
+@import "tailwindcss";
+
+:root {
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  overscroll-behavior: none;
+}
