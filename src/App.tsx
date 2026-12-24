@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route } from 'react-router'
 import Layout from './components/Layout'
 import HomePage from './pages/HomePage'
 import GamesPage from './pages/GamesPage'
+import TaquinPage from './pages/TaquinPage'
 
 const CubePage = lazy(() => import('./pages/CubePage'))
 
@@ -13,6 +14,7 @@ export default function App() {
         <Route element={<Layout />}>
           <Route index element={<HomePage />} />
           <Route path="jeux" element={<GamesPage />} />
+          <Route path="jeux/taquin" element={<TaquinPage />} />
           <Route
             path="jeux/rubik-3x3"
             element={
