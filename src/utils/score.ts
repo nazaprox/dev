@@ -21,3 +21,23 @@ export function saveBest(key: string, seconds: number): number | null {
   }
   return seconds
 }
+
+// Pour les scores où plus c'est grand, mieux c'est.
+export function readHigh(key: string): number {
+  try {
+    return Number(localStorage.getItem(`high:${key}`)) || 0
+  } catch {
+    return 0
+  }
+}
+
+export function saveHigh(key: string, value: number): number {
+  const current = readHigh(key)
+  if (value <= current) return current
+  try {
+    localStorage.setItem(`high:${key}`, String(value))
+  } catch {
+    return current
+  }
+  return value
+}
