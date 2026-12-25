@@ -70,7 +70,7 @@ export default function CubePage() {
       </p>
       <Cube3D cube={cube} move={queue[0]} duration={busy ? 0.08 : 0.2} busy={busy} onMoveEnd={handleMoveEnd} onMove={play} />
       <p className="text-center text-xs text-slate-500">
-        Glisse le doigt sur une rangée pour la tourner. Utilise les flèches pour voir les autres faces.
+        Glisse le doigt sur une rangée pour la tourner. Glisse dans le vide pour tourner la vue.
       </p>
       <p className="min-h-6 text-center text-emerald-400" role="status">
         {solved ? `Bravo, résolu en ${moves} coups !` : ''}

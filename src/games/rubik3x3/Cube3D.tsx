@@ -1,12 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
-import { Group, Plane, Raycaster, Spherical, Vector2, Vector3 } from 'three'
+import { Group, Plane, Raycaster, Vector2, Vector3 } from 'three'
 import { DIRECTIONS, dragToMove, moveInfo, type Cubie, type Vec } from './cubeState'
-
-export interface ViewApi {
-  rotate: (dYaw: number, dPolar: number) => void
-}
 
 interface Props {
   cube: Cubie[]
@@ -16,9 +12,6 @@ interface Props {
   onMoveEnd: () => void
   onMove: (move: string) => void
 }
-
-const MIN_PHI = 0.35
-const MAX_PHI = 2.8
 
 // Rotation de la couche animée. Le cube logique est mis à jour à la fin de l'animation.
 function Cubies({ cube, move, duration, busy, onMoveEnd, onMove, onGrab }: Props & { onGrab: (on: boolean) => void }) {
@@ -106,86 +99,18 @@ function Cubies({ cube, move, duration, busy, onMoveEnd, onMove, onGrab }: Props
   ))
 }
 
-// Fait tourner la caméra autour du cube, avec une transition douce.
-function ViewRig({ api }: { api: { current: ViewApi | null } }) {
-  const { camera } = useThree()
-  const target = useRef<{ theta: number; phi: number } | null>(null)
-
-  useEffect(() => {
-    api.current = {
-      rotate(dYaw, dPolar) {
-        const s = new Spherical().setFromVector3(camera.position)
-        const base = target.current ?? { theta: s.theta, phi: s.phi }
-        target.current = {
-          theta: base.theta + dYaw,
-          phi: Math.min(MAX_PHI, Math.max(MIN_PHI, base.phi + dPolar)),
-        }
-      },
-    }
-    return () => {
-      api.current = null
-    }
-  }, [api, camera])
-
-  useFrame(() => {
-    const t = target.current
-    if (!t) return
-    const s = new Spherical().setFromVector3(camera.position)
-    s.theta += (t.theta - s.theta) * 0.18
-    s.phi += (t.phi - s.phi) * 0.18
-    camera.position.setFromSpherical(s)
-    camera.lookAt(0, 0, 0)
-    if (Math.abs(t.theta - s.theta) < 0.002 && Math.abs(t.phi - s.phi) < 0.002) target.current = null
-  })
-
-  return null
-}
-
-const ARROW =
-  'pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-800/90 text-lg font-semibold text-white shadow-lg ring-1 ring-white/10 transition active:scale-90'
-
-function ViewArrows({ onRotate }: { onRotate: (dYaw: number, dPolar: number) => void }) {
-  return (
-    <div className="pointer-events-none absolute inset-0 grid grid-cols-3 grid-rows-3 p-2">
-      <div />
-      <div className="flex items-start justify-center">
-        <button type="button" aria-label="Voir la face du dessus" className={ARROW} onClick={() => onRotate(0, -0.7)}>↑</button>
-      </div>
-      <div />
-      <div className="flex items-center justify-start">
-        <button type="button" aria-label="Tourner la vue vers la gauche" className={ARROW} onClick={() => onRotate(-Math.PI / 2, 0)}>←</button>
-      </div>
-      <div />
-      <div className="flex items-center justify-end">
-        <button type="button" aria-label="Tourner la vue vers la droite" className={ARROW} onClick={() => onRotate(Math.PI / 2, 0)}>→</button>
-      </div>
-      <div />
-      <div className="flex items-end justify-center">
-        <button type="button" aria-label="Voir la face du dessous" className={ARROW} onClick={() => onRotate(0, 0.7)}>↓</button>
-      </div>
-      <div />
-    </div>
-  )
-}
-
 export default function Cube3D(props: Props) {
-  const api = useRef<ViewApi | null>(null)
   const controls = useRef<any>(null)
   const onGrab = useCallback((on: boolean) => {
     if (controls.current) controls.current.enabled = !on
   }, [])
-  const rotate = useCallback((dYaw: number, dPolar: number) => api.current?.rotate(dYaw, dPolar), [])
 
   return (
-    <div className="relative w-full max-w-md">
-      <div className="aspect-square w-full touch-none">
-        <Canvas camera={{ position: [4.5, 4, 6], fov: 40 }} dpr={[1, 2]}>
-          <ViewRig api={api} />
-          <Cubies {...props} onGrab={onGrab} />
-          <OrbitControls ref={controls} enablePan={false} enableZoom={false} />
-        </Canvas>
-      </div>
-      <ViewArrows onRotate={rotate} />
+    <div className="aspect-square w-full max-w-md touch-none">
+      <Canvas camera={{ position: [4.5, 4, 6], fov: 40 }} dpr={[1, 2]}>
+        <Cubies {...props} onGrab={onGrab} />
+        <OrbitControls ref={controls} enablePan={false} enableZoom={false} />
+      </Canvas>
     </div>
   )
 }
