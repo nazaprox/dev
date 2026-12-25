@@ -65,3 +65,39 @@ export function isCubeSolved(cube: Cubie[]): boolean {
     }),
   )
 }
+
+const cross = (a: Vec, b: Vec): Vec => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+]
+
+function notation(axis: number, layer: number, turns: number): string {
+  const key = Object.keys(MOVES).find((k) => MOVES[k][0] === axis && MOVES[k][1] === layer)!
+  const base = MOVES[key][2]
+  if (turns === base) return key
+  if (turns === 2) return `${key}2`
+  return `${key}'`
+}
+
+// Transforme un glissement sur une face en coup de notation.
+// normal : normale de la face touchée ; pos : position du petit cube touché ;
+// delta : déplacement du doigt dans l'espace du cube.
+export function dragToMove(pos: Vec, normal: Vec, delta: Vec, minDistance = 0.15): string | null {
+  const a = normal.findIndex((v) => v !== 0)
+  const [t1, t2] = [0, 1, 2].filter((i) => i !== a)
+  const slide = Math.abs(delta[t1]) >= Math.abs(delta[t2]) ? t1 : t2
+  const axis = slide === t1 ? t2 : t1
+  if (Math.abs(delta[slide]) < minDistance) return null
+
+  const layer = pos[axis]
+  if (layer === 0) return null // couches centrales : pas de coup dans cette version
+
+  const unit: Vec = [0, 0, 0]
+  unit[axis] = 1
+  const w = cross(unit, pos)[slide]
+  if (w === 0) return null
+
+  const turns = Math.sign(delta[slide]) * Math.sign(w) > 0 ? 1 : 3
+  return notation(axis, layer, turns)
+}

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import Cube3D from '../games/rubik3x3/Cube3D'
-import { FACES, randomScramble } from '../games/rubik3x3/cubeLogic'
+import { randomScramble } from '../games/rubik3x3/cubeLogic'
 import { applyMove, createCube, inverseMove, isCubeSolved } from '../games/rubik3x3/cubeState'
 import { useBest } from '../hooks/useBest'
 import { useTimer } from '../hooks/useTimer'
@@ -15,7 +15,7 @@ export default function CubePage() {
   const [mode, setMode] = useState<Mode>('free')
   const [moves, setMoves] = useState(0)
 
-  const busy = mode === 'scrambling' || mode === 'solving'
+  const busy = mode === 'scrambling' || mode === 'solving' || queue.length > 0
   const solved = mode === 'playing' && moves > 0 && queue.length === 0 && isCubeSolved(cube)
   const { seconds, reset } = useTimer(mode === 'playing' && moves > 0 && !solved)
   const best = useBest('cube-3x3', solved, seconds)
@@ -41,7 +41,7 @@ export default function CubePage() {
   }
 
   function play(move: string) {
-    if (busy || solved) return
+    if (mode === 'scrambling' || mode === 'solving' || solved) return
     setQueue((q) => [...q, move])
     setMoves((m) => m + 1)
   }
@@ -68,30 +68,18 @@ export default function CubePage() {
         <strong className="font-mono text-white">{formatTime(seconds)}</strong> · Record :{' '}
         <strong className="font-mono text-white">{best === null ? '—' : formatTime(best)}</strong>
       </p>
-      <Cube3D cube={cube} move={queue[0]} duration={busy ? 0.08 : 0.2} onMoveEnd={handleMoveEnd} />
+      <Cube3D cube={cube} move={queue[0]} duration={busy ? 0.08 : 0.2} busy={busy} onMoveEnd={handleMoveEnd} onMove={play} />
+      <p className="text-center text-xs text-slate-500">
+        Glisse le doigt sur une rangée pour la tourner. Utilise les flèches pour voir les autres faces.
+      </p>
       <p className="min-h-6 text-center text-emerald-400" role="status">
         {solved ? `Bravo, résolu en ${moves} coups !` : ''}
       </p>
-      <div className="grid w-full max-w-md grid-cols-6 gap-2">
-        {['', "'"].flatMap((modifier) =>
-          FACES.map((face) => (
-            <button
-              key={face + modifier}
-              type="button"
-              disabled={busy}
-              onClick={() => play(face + modifier)}
-              className="touch-manipulation rounded-xl bg-slate-800 py-3 font-semibold active:scale-95 disabled:opacity-40"
-            >
-              {face + modifier}
-            </button>
-          )),
-        )}
-      </div>
       <div className="flex w-full max-w-md gap-2">
         <button type="button" onClick={scramble} disabled={busy} className="flex-1 rounded-xl bg-white py-3 font-semibold text-slate-900 disabled:opacity-40">
           Mélanger
         </button>
-        <button type="button" onClick={solve} disabled={busy || queue.length > 0 || history.length === 0} className="flex-1 rounded-xl border border-slate-700 py-3 font-semibold disabled:opacity-40">
+        <button type="button" onClick={solve} disabled={busy || history.length === 0} className="flex-1 rounded-xl border border-slate-700 py-3 font-semibold disabled:opacity-40">
           Résoudre
         </button>
         <button type="button" onClick={clear} className="flex-1 rounded-xl border border-slate-700 py-3 font-semibold">
