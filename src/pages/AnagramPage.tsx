@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { pickWord, scramble } from '../games/anagramme/anagrammeLogic'
+import { pickWord, revealIndices, scramble } from '../games/anagramme/anagrammeLogic'
 
 interface Round {
   word: string
@@ -45,7 +45,7 @@ export default function AnagramPage() {
 
   function pass() {
     setFeedback({ ok: false, text: `Le mot était : ${round.word}` })
-    setAnswer(round.word.split('').map((_, i) => i))
+    setAnswer(revealIndices(round.tiles, round.word))
     setTimeout(() => {
       setRound(newRound(round.word))
       setAnswer([])

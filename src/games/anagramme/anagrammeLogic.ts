@@ -18,3 +18,13 @@ export function scramble(word: string, random: () => number = Math.random): stri
   }
   return letters
 }
+
+// Indices des tuiles qui épellent le mot, dans l'ordre, pour l'afficher quand on passe.
+export function revealIndices(tiles: string[], word: string): number[] {
+  const used = new Set<number>()
+  return word.split('').map((letter) => {
+    const index = tiles.findIndex((t, i) => t === letter && !used.has(i))
+    used.add(index)
+    return index
+  })
+}

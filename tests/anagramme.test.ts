@@ -35,3 +35,17 @@ describe('anagrammes', () => {
     }
   })
 })
+
+import { revealIndices } from '../src/games/anagramme/anagrammeLogic'
+
+describe('révélation', () => {
+  it('retrouve les tuiles qui épellent le mot dans le bon ordre', () => {
+    const tiles = ['e', 'm', 'a', 'i', 's', 'o', 'n']
+    const indices = revealIndices(tiles, 'maison')
+    expect(indices.map((i) => tiles[i]).join('')).toBe('maison')
+  })
+  it('gère les lettres répétées', () => {
+    const tiles = ['t', 'e', 't', 'e']
+    expect(revealIndices(tiles, 'tete').map((i) => tiles[i]).join('')).toBe('tete')
+  })
+})

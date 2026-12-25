@@ -25,4 +25,19 @@ export const games: GameInfo[] = [
     name: 'Anagrammes',
     description: 'Remets les lettres dans l’ordre pour retrouver le mot caché.',
   },
+  {
+    slug: 'pong',
+    name: 'Pong',
+    description: 'Renvoie la balle contre l’ordinateur, premier à 5 points.',
+  },
+  {
+    slug: 'clicker',
+    name: 'Clicker',
+    description: 'Clique, achète des générateurs et laisse les pièces tomber toute seule.',
+  },
+  {
+    slug: 'vitesse-clic',
+    name: 'Vitesse de clic',
+    description: 'Combien de clics par seconde peux-tu faire en 5 ou 10 secondes ?',
+  },
 ]
