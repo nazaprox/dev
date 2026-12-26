@@ -8,3 +8,8 @@ html,
 body {
   overscroll-behavior: none;
 }
+
+@keyframes float {
+  from { transform: translateY(0); opacity: 1; }
+  to { transform: translateY(-60px); opacity: 0; }
+}

@@ -40,4 +40,9 @@ export const games: GameInfo[] = [
     name: 'Vitesse de clic',
     description: 'Combien de clics par seconde peux-tu faire en 5 ou 10 secondes ?',
   },
+  {
+    slug: 'cyber-ferme',
+    name: 'Cyber-Ferme d’IA',
+    description: 'Du vieux PC au data center : clique, surveille la température et réentraîne tes modèles.',
+  },
 ]
