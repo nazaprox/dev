@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { CONTESTS, contestStatus } from '../config/contests'
+import { BADGE_TARGET_CPS, CONTESTS, badgeUnlocked, contestStatus } from '../config/contests'
 import { readHigh } from '../utils/score'
 
 const STATUS_STYLE = {
@@ -48,6 +48,18 @@ export default function ConcoursPage() {
               <p>
                 Ton meilleur score sur cet appareil : <strong className="font-mono">{localBest ? localBest.toFixed(1) : '—'}</strong> clics/s
               </p>
+              <div className="mt-3">
+                <div className="mb-1 flex justify-between text-xs text-slate-400">
+                  <span>Badge « Éclair »</span>
+                  <span>{badgeUnlocked(localBest) ? 'Débloqué' : `objectif ${BADGE_TARGET_CPS} clics/s`}</span>
+                </div>
+                <div className="h-2 overflow-hidden rounded-full bg-slate-800">
+                  <div
+                    className={`h-full rounded-full transition-all ${badgeUnlocked(localBest) ? 'bg-emerald-400' : 'bg-fuchsia-400'}`}
+                    style={{ width: `${Math.min(100, (localBest / BADGE_TARGET_CPS) * 100)}%` }}
+                  />
+                </div>
+              </div>
               <p className="mt-1 text-xs text-slate-500">
                 Les scores sont gardés sur ton appareil. Le classement officiel demandera un serveur, qui n’est pas encore en place.
               </p>
