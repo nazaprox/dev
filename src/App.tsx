@@ -11,6 +11,8 @@ import PongPage from './pages/PongPage'
 import ClickerPage from './pages/ClickerPage'
 import ClickSpeedPage from './pages/ClickSpeedPage'
 import CyberFermePage from './pages/CyberFermePage'
+import ConcoursPage from './pages/ConcoursPage'
+import PassPage from './pages/PassPage'
 
 const CubePage = lazy(() => import('./pages/CubePage'))
 
@@ -28,6 +30,8 @@ export default function App() {
           <Route path="jeux/clicker" element={<ClickerPage />} />
           <Route path="jeux/vitesse-clic" element={<ClickSpeedPage />} />
           <Route path="jeux/cyber-ferme" element={<CyberFermePage />} />
+          <Route path="concours" element={<ConcoursPage />} />
+          <Route path="pass" element={<PassPage />} />
           <Route
             path="jeux/rubik-3x3"
             element={
