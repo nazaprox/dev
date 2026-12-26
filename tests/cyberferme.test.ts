@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
+  canPrestige,
   BLOCK_SECONDS,
   BLOCK_SECONDS_PASSIVE,
   HEAT_MIN,
@@ -8,6 +9,9 @@ import {
   buildingCost,
   buyAlgo,
   buyBuilding,
+  buyBuildingN,
+  maxBuyable,
+  buildingCostN,
   buySkill,
   claimEvent,
   click,
@@ -20,6 +24,7 @@ import {
   optimalRange,
   prestige,
   prestigeGain,
+  prestigeThreshold,
   production,
   rawTps,
   saveFerme,
@@ -112,27 +117,27 @@ describe('algorithmes et synergies', () => {
 
 describe('événements', () => {
   it('la subvention donne 15 % du stock, plafonnée à 20 minutes de production', () => {
-    const s = with_({ tokens: 1000, owned: { pc: 10 }, event: { id: 'subvention', left: 5 } })
+    const s = with_({ tokens: 1000, owned: { pc: 10 }, event: { id: 'subvention', left: 5, x: 50, y: 40 } })
     expect(claimEvent(s).tokens).toBeCloseTo(1150, 5)
-    const rich = with_({ tokens: 1e12, owned: { pc: 10 }, event: { id: 'subvention', left: 5 } })
+    const rich = with_({ tokens: 1e12, owned: { pc: 10 }, event: { id: 'subvention', left: 5, x: 50, y: 40 } })
     expect(claimEvent(rich).tokens - 1e12).toBeCloseTo(1200 * rawTps(rich), 3)
   })
   it('sans production, la subvention ne rapporte rien', () => {
-    const s = with_({ tokens: 1000, event: { id: 'subvention', left: 5 } })
+    const s = with_({ tokens: 1000, event: { id: 'subvention', left: 5, x: 50, y: 40 } })
     expect(claimEvent(s).tokens).toBe(1000)
   })
   it('la frénésie multiplie la production par 7 pendant 45 s', () => {
-    const s = claimEvent(with_({ owned: { pc: 10 }, event: { id: 'frenzy', left: 5 } }))
+    const s = claimEvent(with_({ owned: { pc: 10 }, event: { id: 'frenzy', left: 5, x: 50, y: 40 } }))
     expect(s.frenzy).toBe(45)
     expect(production(s)).toBeGreaterThan(0)
   })
   it('le piège retire 5 % des tokens et se souvient d’avoir été vu', () => {
-    const s = claimEvent(with_({ tokens: 1000, event: { id: 'trap', left: 5 } }))
+    const s = claimEvent(with_({ tokens: 1000, event: { id: 'trap', left: 5, x: 50, y: 40 } }))
     expect(s.tokens).toBeCloseTo(950, 5)
     expect(s.trapSeen).toBe(true)
   })
   it('un événement non cliqué disparaît après 12 s', () => {
-    const s = tick(with_({ event: { id: 'frenzy', left: 1 } }), 2, noRandom)
+    const s = tick(with_({ event: { id: 'frenzy', left: 1, x: 50, y: 40 } }), 2, noRandom)
     expect(s.event).toBeNull()
   })
 })
@@ -194,5 +199,33 @@ describe('affichage des grands nombres', () => {
   })
   it('garde les petits nombres entiers', () => {
     expect(formatNumber(42.7)).toBe('42')
+  })
+})
+
+describe('achats en quantité', () => {
+  it('acheter 10 scripts coûte la somme des 10 prix successifs', () => {
+    const script = { id: 'script' as const, name: '', baseCost: 15, tps: 0.5 }
+    const s = buyBuildingN({ ...createFerme(0), tokens: 1e9 }, 'script', 10)
+    expect(s.owned.script).toBe(10)
+    expect(s.tokens).toBeCloseTo(1e9 - buildingCostN(script, 0, 10), 5)
+  })
+  it('l’achat maximum s’arrête au premier prix trop élevé', () => {
+    const n = maxBuyable({ ...createFerme(0), tokens: 1000 }, 'pc')
+    const pc = { id: 'pc' as const, name: '', baseCost: 100, tps: 4 }
+    expect(buildingCostN(pc, 0, n)).toBeLessThanOrEqual(1000)
+    expect(buildingCostN(pc, 0, n + 1)).toBeGreaterThan(1000)
+  })
+  it('un lot impossible à payer ne change rien', () => {
+    const s = createFerme(0)
+    expect(buyBuildingN(s, 'pc', 50)).toBe(s)
+  })
+})
+
+describe('seuil de réentraînement', () => {
+  it('chaque version demande cent fois plus de tokens que la précédente', () => {
+    expect(prestigeThreshold(0)).toBe(PRESTIGE_AT)
+    expect(prestigeThreshold(1)).toBe(PRESTIGE_AT * 100)
+    expect(canPrestige(with_({ total: PRESTIGE_AT, generation: 1 }))).toBe(false)
+    expect(canPrestige(with_({ total: PRESTIGE_AT * 100, generation: 1 }))).toBe(true)
   })
 })

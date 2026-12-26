@@ -20,7 +20,7 @@ function applyMove(state: State, dir: Direction): State {
 
 export default function Game2048Page() {
   const [state, setState] = useState<State>(freshGame)
-  const [best, setBest] = useState<number>(() => readHigh('2048'))
+  const storedBest = readHigh('2048')
   const [keepGoing, setKeepGoing] = useState(false)
   const start = useRef<{ x: number; y: number } | null>(null)
 
@@ -28,9 +28,11 @@ export default function Game2048Page() {
   const over = !won && !canMove(state.board)
   const blocked = won || over
 
+  const best = Math.max(storedBest, state.score)
+
   useEffect(() => {
-    if (state.score > best) setBest(saveHigh('2048', state.score))
-  }, [state.score, best])
+    saveHigh('2048', state.score)
+  }, [state.score])
 
   useEffect(() => {
     const keys: Record<string, Direction> = {

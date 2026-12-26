@@ -3,11 +3,13 @@ import { createRoot } from 'react-dom/client'
 import App from './App'
 import './index.css'
 
-// Quand une nouvelle version est prête, on recharge une fois pour éviter l'ancienne interface en cache.
+// Rechargement après une mise à jour seulement : à la première visite, le service worker prend
+// le contrôle sans qu'il y ait de version précédente, et la partie en cours ne doit pas être interrompue.
 if ('serviceWorker' in navigator) {
+  const hadPreviousVersion = navigator.serviceWorker.controller !== null
   let reloaded = false
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (reloaded) return
+    if (!hadPreviousVersion || reloaded) return
     reloaded = true
     window.location.reload()
   })

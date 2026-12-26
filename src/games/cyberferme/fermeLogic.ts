@@ -79,6 +79,8 @@ export type EventId = 'subvention' | 'frenzy' | 'quantum' | 'trap'
 export interface FermeEvent {
   id: EventId
   left: number
+  x: number
+  y: number
 }
 
 export interface FermeState {
@@ -257,7 +259,7 @@ export function tick(s: FermeState, dt: number, random: () => number = Math.rand
     event = left > 0 ? { ...event, left } : null
   }
   if (nextEventIn <= 0 && !event) {
-    event = { id: rollEvent(random), left: EVENT_VISIBLE }
+    event = { id: rollEvent(random), left: EVENT_VISIBLE, x: 10 + random() * 60, y: 10 + random() * 55 }
     nextEventIn = 90 + random() * 90
   } else if (nextEventIn <= 0) {
     nextEventIn = 90 + random() * 90
@@ -276,12 +278,39 @@ export function tick(s: FermeState, dt: number, random: () => number = Math.rand
   return { ...next, achievements: evaluateAchievements(next) }
 }
 
-export function buyBuilding(s: FermeState, id: BuildingId): FermeState {
+// Coût total pour acheter n unités d'un coup.
+export function buildingCostN(b: Building, count: number, n: number): number {
+  let total = 0
+  for (let i = 0; i < n; i++) total += buildingCost(b, count + i)
+  return total
+}
+
+// Nombre maximum d'unités achetables avec les tokens actuels.
+export function maxBuyable(s: FermeState, id: BuildingId): number {
   const b = BUILDINGS.find((x) => x.id === id)
-  if (!b) return s
-  const cost = buildingCost(b, owned(s, id))
+  if (!b) return 0
+  const count = owned(s, id)
+  let n = 0
+  let spent = 0
+  while (n < 5000) {
+    const next = buildingCost(b, count + n)
+    if (spent + next > s.tokens) break
+    spent += next
+    n++
+  }
+  return n
+}
+
+export function buyBuildingN(s: FermeState, id: BuildingId, n: number): FermeState {
+  const b = BUILDINGS.find((x) => x.id === id)
+  if (!b || n <= 0) return s
+  const cost = buildingCostN(b, owned(s, id), n)
   if (s.tokens < cost) return s
-  return { ...s, tokens: s.tokens - cost, owned: { ...s.owned, [id]: owned(s, id) + 1 } }
+  return { ...s, tokens: s.tokens - cost, owned: { ...s.owned, [id]: owned(s, id) + n } }
+}
+
+export function buyBuilding(s: FermeState, id: BuildingId): FermeState {
+  return buyBuildingN(s, id, 1)
 }
 
 export function buyAlgo(s: FermeState, id: string): FermeState {
@@ -306,8 +335,13 @@ export function prestigeGain(total: number): number {
   return Math.floor(Math.sqrt(total / PRESTIGE_AT))
 }
 
+// Le seuil grandit de ×100 à chaque version : chaque version dure plus longtemps que la précédente.
+export function prestigeThreshold(generation: number): number {
+  return PRESTIGE_AT * Math.pow(100, generation)
+}
+
 export function canPrestige(s: FermeState): boolean {
-  return s.total >= PRESTIGE_AT
+  return s.total >= prestigeThreshold(s.generation)
 }
 
 export function versionName(generation: number): string {

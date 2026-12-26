@@ -6,11 +6,13 @@ import {
   BUILDINGS,
   HEAT_MAX,
   HEAT_MIN,
+  PRESTIGE_AT,
   SKILLS,
   availableParams,
   buildingCost,
+  buildingCostN,
   buyAlgo,
-  buyBuilding,
+  buyBuildingN,
   buySkill,
   canPrestige,
   claimEvent,
@@ -21,6 +23,7 @@ import {
   isBlocked,
   isOptimal,
   loadFerme,
+  maxBuyable,
   milestoneMultiplier,
   offlineGain,
   optimalRange,
@@ -31,12 +34,14 @@ import {
   saveFerme,
   tick,
   versionName,
+  type BuildingId,
   type EventId,
   type FermeState,
 } from '../games/cyberferme/fermeLogic'
 import { playTick } from '../games/cyberferme/sound'
 
 type Tab = 'materiel' | 'algos' | 'prestige'
+type Quantity = 1 | 10 | 'max'
 
 interface Particle {
   id: number
@@ -52,32 +57,55 @@ const STAGES = [
   { min: 1e8, name: 'Data center orbital', icon: '🛰️', from: 'from-indigo-700', to: 'to-black' },
 ]
 
+const EVENT_LABELS: Record<EventId, string> = {
+  subvention: '🟢 Subvention Open-Source',
+  frenzy: '⚡ Frénésie de tokens',
+  quantum: '🔵 Surcharge quantique',
+  trap: '🔴 Prompt malveillant',
+}
+
+const EVENT_MESSAGES: Record<EventId, string> = {
+  subvention: 'Subvention reçue : tokens ajoutés.',
+  frenzy: 'Frénésie : production ×7 pendant 45 s.',
+  quantum: 'Surcharge quantique : clic ×77 pendant 15 s.',
+  trap: 'Piège ! −5 % de tokens. Succès secret débloqué.',
+}
+
 function stageOf(total: number) {
   return [...STAGES].reverse().find((st) => total >= st.min) ?? STAGES[0]
 }
 
+// Chargement initial : restaure la sauvegarde et calcule les gains hors ligne.
+function startState(): { state: FermeState; gained: number } {
+  const loaded = loadFerme()
+  return loaded.savedAt ? offlineGain(loaded, Date.now()) : { state: createFerme(), gained: 0 }
+}
+
 export default function CyberFermePage() {
-  const [start] = useState(() => {
-    const loaded = loadFerme()
-    return loaded.savedAt ? offlineGain(loaded, Date.now()) : { state: createFerme(), gained: 0 }
-  })
+  const [start] = useState(startState)
   const [state, setState] = useState<FermeState>(start.state)
-  const [offlineGainShown, setOfflineGainShown] = useState(start.gained)
+  const [offlineShown, setOfflineShown] = useState(start.gained)
   const [tab, setTab] = useState<Tab>('materiel')
+  const [quantity, setQuantity] = useState<Quantity>(1)
   const [particles, setParticles] = useState<Particle[]>([])
-  const [eventPos, setEventPos] = useState({ x: 50, y: 40 })
+  const [message, setMessage] = useState<string | null>(null)
   const stateRef = useRef(state)
-  stateRef.current = state
-  const lastTick = useRef(Date.now())
+  const lastTick = useRef<number | null>(null)
   const particleId = useRef(0)
+  const messageTimer = useRef<number | undefined>(undefined)
   const cpu = useRef<HTMLButtonElement>(null)
   const surface = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    stateRef.current = state
+  }, [state])
 
   // Boucle en temps réel : le delta réel reste juste même si l'onglet est en arrière-plan.
   useEffect(() => {
     const id = window.setInterval(() => {
       const now = Date.now()
-      const dt = Math.min((now - lastTick.current) / 1000, 3600)
+      const previous = lastTick.current ?? now
+      const dt = Math.min((now - previous) / 1000, 3600)
       lastTick.current = now
       setState((s) => tick(s, dt))
     }, 100)
@@ -95,12 +123,20 @@ export default function CyberFermePage() {
     }
   }, [])
 
+  useEffect(() => () => window.clearTimeout(messageTimer.current), [])
+
+  function flash(text: string) {
+    setMessage(text)
+    window.clearTimeout(messageTimer.current)
+    messageTimer.current = window.setTimeout(() => setMessage(null), 3000)
+  }
+
   function onCpuDown(e: ReactPointerEvent<HTMLButtonElement>) {
     const current = stateRef.current
     if (isBlocked(current)) return
     const rect = surface.current?.getBoundingClientRect()
-    const x = rect ? e.clientX - (rect.left) : 0
-    const y = rect ? e.clientY - (rect.top) : 0
+    const x = rect ? e.clientX - rect.left : 0
+    const y = rect ? e.clientY - rect.top : 0
     const value = clickPower(current)
     const id = ++particleId.current
     setParticles((p) => [...p.slice(-10), { id, x, y, text: `+${formatNumber(value)}` }])
@@ -115,19 +151,22 @@ export default function CyberFermePage() {
     setState((s) => click(s))
   }
 
-  function spawnPosition() {
-    setEventPos({ x: 10 + Math.random() * 60, y: 10 + Math.random() * 55 })
+  function onClaim() {
+    const event = stateRef.current.event
+    if (!event) return
+    flash(EVENT_MESSAGES[event.id])
+    setState((s) => claimEvent(s))
   }
 
-  useEffect(() => {
-    if (state.event && state.event.left > 11.9) spawnPosition()
-  }, [state.event])
+  function amountFor(id: BuildingId): number {
+    return quantity === 'max' ? maxBuyable(state, id) : quantity
+  }
 
   function reset() {
     if (!window.confirm('Effacer toute ta progression ?')) return
     const fresh = createFerme()
     setState(fresh)
-    setOfflineGainShown(0)
+    setOfflineShown(0)
     saveFerme(fresh)
   }
 
@@ -142,7 +181,8 @@ export default function CyberFermePage() {
   const [lo, hi] = optimalRange(state)
   const heatPct = ((state.heat - HEAT_MIN) / (HEAT_MAX - HEAT_MIN)) * 100
   const heatBar = isBlocked(state) ? 'bg-red-600' : state.heat > hi ? 'bg-red-500' : isOptimal(state) ? 'bg-emerald-400' : 'bg-sky-400'
-  const unlockedCount = state.achievements.length
+  const unlocked = new Set(state.achievements)
+  const progressToPrestige = Math.min(100, (state.total / PRESTIGE_AT) * 100)
 
   return (
     <section className="relative left-1/2 flex w-[min(72rem,100vw)] -translate-x-1/2 flex-col gap-6 px-4">
@@ -155,8 +195,8 @@ export default function CyberFermePage() {
         {/* Colonne gauche : action */}
         <div className="flex flex-col items-center gap-4 rounded-3xl border border-slate-800 bg-slate-900/60 p-5">
           <div className="text-center">
-            <p className="text-4xl font-bold tabular-nums">{formatNumber(state.tokens)}</p>
-            <p className="text-sm text-slate-400">tokens · {formatNumber(prod)} /s</p>
+            <p className="text-4xl font-bold tabular-nums" data-testid="tokens">{formatNumber(state.tokens)}</p>
+            <p className="text-sm text-slate-400" data-testid="tps">tokens · {formatNumber(prod)} /s</p>
           </div>
 
           <div ref={surface} className="relative flex w-full justify-center py-2">
@@ -166,6 +206,7 @@ export default function CyberFermePage() {
               onPointerDown={onCpuDown}
               disabled={isBlocked(state)}
               aria-label="Processeur central"
+              data-testid="cpu"
               className="flex h-44 w-44 touch-manipulation select-none flex-col items-center justify-center rounded-3xl bg-gradient-to-br from-slate-700 to-slate-900 font-mono text-slate-100 shadow-[inset_0_0_0_2px_rgba(255,255,255,0.08),0_10px_40px_rgba(16,185,129,0.25)] transition-transform active:scale-95 disabled:opacity-60"
             >
               <span className="text-xs text-emerald-400">CPU</span>
@@ -182,7 +223,7 @@ export default function CyberFermePage() {
           <div className="w-full">
             <div className="mb-1 flex justify-between text-xs text-slate-400">
               <span>Température</span>
-              <span className="tabular-nums">{Math.round(state.heat)} °C</span>
+              <span className="tabular-nums" data-testid="heat">{Math.round(state.heat)} °C</span>
             </div>
             <div className="relative h-4 overflow-hidden rounded-full bg-slate-800">
               <div className="absolute top-0 h-full bg-emerald-500/20" style={{ left: `${((lo - HEAT_MIN) / (HEAT_MAX - HEAT_MIN)) * 100}%`, width: `${((hi - lo) / (HEAT_MAX - HEAT_MIN)) * 100}%` }} />
@@ -197,20 +238,18 @@ export default function CyberFermePage() {
                     ? 'Trop chaud, ralentis'
                     : 'Froid, clique pour monter'}
             </p>
-            <p className="mt-1 text-center text-[11px] text-slate-500">
-              Zone {lo}–{hi} °C · clic +3 °C · refroidissement −4 °C/s
-            </p>
+            <p className="mt-1 text-center text-[11px] text-slate-500">Zone {lo}–{hi} °C · clic +3 °C · refroidissement −4 °C/s</p>
           </div>
 
           {state.frenzy > 0 && <p className="rounded-lg bg-fuchsia-500/20 px-3 py-1 text-sm text-fuchsia-200">Frénésie ×7 · {Math.ceil(state.frenzy)} s</p>}
           {state.quantum > 0 && <p className="rounded-lg bg-indigo-500/20 px-3 py-1 text-sm text-indigo-200">Surcharge quantique ×77 · {Math.ceil(state.quantum)} s</p>}
         </div>
 
-        {/* Colonne centrale : évolution et événements */}
+        {/* Colonne centrale : évolution, événements, succès */}
         <div className="flex flex-col gap-4">
           <div className={`relative flex min-h-64 flex-col items-center justify-center overflow-hidden rounded-3xl border border-slate-800 bg-gradient-to-b ${stage.from} ${stage.to} p-6`}>
             <p className="text-6xl" aria-hidden="true">{stage.icon}</p>
-            <p className="mt-3 text-lg font-semibold">{stage.name}</p>
+            <p className="mt-3 text-lg font-semibold" data-testid="stage">{stage.name}</p>
             <p className="text-xs text-slate-400">{versionName(state.generation)} · {formatNumber(state.total)} tokens produits</p>
             <div className="mt-4 flex max-w-xs flex-wrap justify-center gap-1">
               {Array.from({ length: Math.min(60, BUILDINGS.reduce((n, b) => n + owned(state, b.id), 0)) }).map((_, i) => (
@@ -220,27 +259,38 @@ export default function CyberFermePage() {
             {state.event && (
               <button
                 type="button"
-                onPointerDown={() => setState((s) => claimEvent(s))}
+                onPointerDown={onClaim}
+                data-testid="event"
                 className="absolute animate-pulse rounded-xl bg-amber-400 px-3 py-2 text-xs font-bold text-amber-950 shadow-lg"
-                style={{ left: `${eventPos.x}%`, top: `${eventPos.y}%` }}
+                style={{ left: `${state.event.x}%`, top: `${state.event.y}%` }}
               >
-                {eventLabel(state.event.id)} · {Math.ceil(state.event.left)} s
+                {EVENT_LABELS[state.event.id]} · {Math.ceil(state.event.left)} s
               </button>
+            )}
+            {message && (
+              <p role="status" className="absolute bottom-3 left-3 right-3 rounded-lg bg-slate-950/80 px-3 py-2 text-center text-xs text-white">
+                {message}
+              </p>
             )}
           </div>
 
           <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4">
             <div className="mb-2 flex justify-between text-sm">
               <span className="font-semibold">Succès</span>
-              <span className="text-slate-400">{unlockedCount} / {ACHIEVEMENTS.length} · bonus +{unlockedCount}%</span>
+              <span className="text-slate-400">{state.achievements.length} / {ACHIEVEMENTS.length} · bonus +{state.achievements.length}%</span>
             </div>
-            <div className="grid grid-cols-1 gap-1.5 text-xs sm:grid-cols-2 lg:grid-cols-3">
-              {ACHIEVEMENTS.filter((a) => !a.hidden).slice(0, 12).map((a) => (
-                <span key={a.id} className={`rounded-md px-2 py-1 ${state.achievements.includes(a.id) ? 'bg-emerald-500/15 text-emerald-300' : 'bg-slate-800 text-slate-500'}`}>
-                  {a.name}
-                </span>
-              ))}
-            </div>
+            <ul className="grid max-h-72 grid-cols-1 gap-1.5 overflow-y-auto pr-1 text-xs sm:grid-cols-2">
+              {ACHIEVEMENTS.map((a) => {
+                const done = unlocked.has(a.id)
+                const label = a.hidden && !done ? 'Succès secret' : a.name
+                return (
+                  <li key={a.id} className={`rounded-md px-2 py-1.5 ${done ? 'bg-emerald-500/15 text-emerald-300' : 'bg-slate-800 text-slate-500'}`}>
+                    {done ? '✓ ' : ''}
+                    {label}
+                  </li>
+                )
+              })}
+            </ul>
           </div>
         </div>
 
@@ -262,31 +312,51 @@ export default function CyberFermePage() {
           </div>
 
           {tab === 'materiel' && (
-            <div className="flex flex-col gap-2">
-              {BUILDINGS.map((b) => {
-                const count = owned(state, b.id)
-                const cost = buildingCost(b, count)
-                const next = [25, 50, 100, 200].find((t) => t > count)
-                return (
+            <>
+              <div role="radiogroup" aria-label="Quantité à acheter" className="flex gap-1 text-xs">
+                {([1, 10, 'max'] as Quantity[]).map((q) => (
                   <button
-                    key={b.id}
+                    key={String(q)}
                     type="button"
-                    disabled={state.tokens < cost}
-                    onClick={() => setState((s) => buyBuilding(s, b.id))}
-                    className="flex flex-col gap-1 rounded-xl border border-slate-800 bg-slate-800/50 px-3 py-2.5 text-left enabled:hover:border-slate-600 disabled:opacity-50"
+                    role="radio"
+                    aria-checked={quantity === q}
+                    onClick={() => setQuantity(q)}
+                    className={`flex-1 rounded-lg py-1.5 font-semibold ${quantity === q ? 'bg-slate-200 text-slate-900' : 'bg-slate-800 text-slate-300'}`}
                   >
-                    <span className="flex justify-between text-sm">
-                      <span className="font-semibold">{b.name}</span>
-                      <span className="whitespace-nowrap font-mono">{formatNumber(cost)}</span>
-                    </span>
-                    <span className="flex justify-between text-xs text-slate-400">
-                      <span>+{formatNumber(b.tps * milestoneMultiplier(count))}/s · possédés {count}</span>
-                      <span>{next ? `palier ${next}` : 'paliers atteints'}</span>
-                    </span>
+                    {q === 'max' ? 'Max' : `×${q}`}
                   </button>
-                )
-              })}
-            </div>
+                ))}
+              </div>
+              <div className="flex flex-col gap-2">
+                {BUILDINGS.map((b) => {
+                  const count = owned(state, b.id)
+                  const amount = amountFor(b.id)
+                  const cost = amount > 0 ? buildingCostN(b, count, amount) : buildingCost(b, count)
+                  const next = [25, 50, 100, 200].find((t) => t > count)
+                  return (
+                    <button
+                      key={b.id}
+                      type="button"
+                      disabled={amount <= 0}
+                      onClick={() => setState((s) => buyBuildingN(s, b.id, amount))}
+                      className="flex flex-col gap-1 rounded-xl border border-slate-800 bg-slate-800/50 px-3 py-2.5 text-left enabled:hover:border-slate-600 disabled:opacity-50"
+                    >
+                      <span className="flex justify-between gap-2 text-sm">
+                        <span className="font-semibold">{b.name}</span>
+                        <span className="whitespace-nowrap font-mono">
+                          {amount > 0 ? `${amount} · ` : ''}
+                          {formatNumber(cost)}
+                        </span>
+                      </span>
+                      <span className="flex justify-between text-xs text-slate-400">
+                        <span>+{formatNumber(b.tps * milestoneMultiplier(count))}/s · possédés {count}</span>
+                        <span>{next ? `palier ${next}` : 'paliers atteints'}</span>
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            </>
           )}
 
           {tab === 'algos' && (
@@ -301,7 +371,7 @@ export default function CyberFermePage() {
                     onClick={() => setState((s) => buyAlgo(s, a.id))}
                     className="flex flex-col gap-1 rounded-xl border border-slate-800 bg-slate-800/50 px-3 py-2.5 text-left enabled:hover:border-slate-600 disabled:opacity-50"
                   >
-                    <span className="flex justify-between text-sm">
+                    <span className="flex justify-between gap-2 text-sm">
                       <span className="font-semibold">{a.name}</span>
                       <span className="whitespace-nowrap font-mono">{bought ? 'Acheté' : formatNumber(a.cost)}</span>
                     </span>
@@ -317,6 +387,15 @@ export default function CyberFermePage() {
               <p className="text-sm text-slate-300">
                 Paramètres d’or : <strong>{state.params}</strong> · disponibles : <strong>{availableParams(state)}</strong> · bonus production +{state.params * 5}%
               </p>
+              <div>
+                <div className="mb-1 flex justify-between text-xs text-slate-400">
+                  <span>Progression vers le réentraînement</span>
+                  <span>{formatNumber(state.total)} / {formatNumber(PRESTIGE_AT)}</span>
+                </div>
+                <div className="h-2 overflow-hidden rounded-full bg-slate-800">
+                  <div className="h-full rounded-full bg-fuchsia-400 transition-all" style={{ width: `${progressToPrestige}%` }} />
+                </div>
+              </div>
               {SKILLS.map((sk) => {
                 const bought = state.skills.includes(sk.id)
                 return (
@@ -327,9 +406,9 @@ export default function CyberFermePage() {
                     onClick={() => setState((s) => buySkill(s, sk.id))}
                     className="flex flex-col gap-1 rounded-xl border border-slate-800 bg-slate-800/50 px-3 py-2.5 text-left enabled:hover:border-slate-600 disabled:opacity-50"
                   >
-                    <span className="flex justify-between text-sm">
+                    <span className="flex justify-between gap-2 text-sm">
                       <span className="font-semibold">{sk.name}</span>
-                      <span>{bought ? 'Débloqué' : `${sk.cost} params`}</span>
+                      <span className="whitespace-nowrap">{bought ? 'Débloqué' : `${sk.cost} params`}</span>
                     </span>
                     <span className="text-xs text-slate-400">{sk.description}</span>
                   </button>
@@ -351,11 +430,11 @@ export default function CyberFermePage() {
         </div>
       </div>
 
-      {offlineGainShown > 0 && (
+      {offlineShown > 0 && (
         <div role="dialog" aria-label="Gains hors ligne" className="fixed inset-x-4 bottom-6 z-20 mx-auto max-w-sm rounded-2xl border border-emerald-500/40 bg-slate-900 p-5 shadow-2xl">
           <p className="font-semibold">Vos serveurs ont tourné pendant ton absence</p>
-          <p className="mt-1 text-2xl font-bold text-emerald-300">+{formatNumber(offlineGainShown)} tokens</p>
-          <button type="button" onClick={() => setOfflineGainShown(0)} className="mt-3 w-full rounded-xl bg-white py-2.5 font-semibold text-slate-900">
+          <p className="mt-1 text-2xl font-bold text-emerald-300">+{formatNumber(offlineShown)} tokens</p>
+          <button type="button" onClick={() => setOfflineShown(0)} className="mt-3 w-full rounded-xl bg-white py-2.5 font-semibold text-slate-900">
             Super
           </button>
         </div>
@@ -366,11 +445,4 @@ export default function CyberFermePage() {
       </button>
     </section>
   )
-}
-
-function eventLabel(id: EventId): string {
-  if (id === 'subvention') return '🟢 Subvention Open-Source'
-  if (id === 'frenzy') return '⚡ Frénésie de tokens'
-  if (id === 'quantum') return '🔵 Surcharge quantique'
-  return '🔴 Prompt malveillant'
 }

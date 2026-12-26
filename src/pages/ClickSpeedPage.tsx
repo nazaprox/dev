@@ -10,13 +10,8 @@ export default function ClickSpeedPage() {
   const [clicks, setClicks] = useState(0)
   const [remaining, setRemaining] = useState<number>(5)
   const [result, setResult] = useState<{ cps: number; rank: string } | null>(null)
-  const [record, setRecord] = useState(() => readHigh('clic-5'))
   const clicksRef = useRef(0)
   const startedAt = useRef(0)
-
-  useEffect(() => {
-    setRecord(readHigh(`clic-${duration}`))
-  }, [duration])
 
   useEffect(() => {
     if (phase !== 'running') return
@@ -26,7 +21,7 @@ export default function ClickSpeedPage() {
       setRemaining(left)
       if (left <= 0) {
         const cps = clicksPerSecond(clicksRef.current, duration)
-        setRecord(saveHigh(`clic-${duration}`, cps))
+        saveHigh(`clic-${duration}`, cps)
         setResult({ cps, rank: rankFor(cps) })
         setPhase('done')
       }
@@ -96,7 +91,7 @@ export default function ClickSpeedPage() {
         </div>
         <div className="rounded-2xl border border-slate-800 bg-slate-800/50 p-3">
           <p className="text-xs uppercase tracking-wider text-slate-400">Record {duration} s</p>
-          <p className="text-2xl font-bold tabular-nums">{record ? record.toFixed(1) : '—'}</p>
+          <p className="text-2xl font-bold tabular-nums">{readHigh(`clic-${duration}`) ? readHigh(`clic-${duration}`).toFixed(1) : '—'}</p>
         </div>
       </div>
 

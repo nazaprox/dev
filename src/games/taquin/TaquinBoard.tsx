@@ -7,7 +7,7 @@ interface TaquinBoardProps {
 }
 
 // Teintes réparties du rouge au violet, comme les couleurs du cube.
-export function tileColor(value: number, total: number): string {
+function tileColor(value: number, total: number): string {
   const hue = Math.round(((value - 1) * 300) / Math.max(total - 2, 1))
   return `hsl(${hue} 72% 52%)`
 }

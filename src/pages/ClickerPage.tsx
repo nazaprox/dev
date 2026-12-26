@@ -27,7 +27,9 @@ export default function ClickerPage() {
   const [state, setState] = useState<ClickerState>(start.state)
   const [welcome, setWelcome] = useState(start.gained)
   const stateRef = useRef(state)
-  stateRef.current = state
+  useEffect(() => {
+    stateRef.current = state
+  }, [state])
 
   useEffect(() => {
     const id = window.setInterval(() => setState((s) => tick(s, 0.1)), 100)

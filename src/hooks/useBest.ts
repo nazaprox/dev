@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { readBest, saveBest } from '../utils/score'
 
-export function useBest(key: string, solved: boolean, seconds: number) {
-  const [best, setBest] = useState<number | null>(() => readBest(key))
+// Meilleur temps : affiché tout de suite, et enregistré à la victoire.
+export function useBest(key: string, solved: boolean, seconds: number): number | null {
+  const stored = readBest(key)
+  const best = solved && seconds > 0 && (stored === null || seconds < stored) ? seconds : stored
 
   useEffect(() => {
-    setBest(solved ? saveBest(key, seconds) : readBest(key))
+    if (solved) saveBest(key, seconds)
   }, [key, solved, seconds])
 
   return best
