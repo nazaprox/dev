@@ -23,7 +23,7 @@ export default function ConcoursPage() {
           <article key={c.id} className="flex flex-col gap-4 rounded-2xl border border-slate-800 bg-slate-800/40 p-5">
             <div className="flex items-start justify-between gap-3">
               <h2 className="text-xl font-semibold">{c.title}</h2>
-              <span className={`rounded-full px-3 py-1 text-xs font-medium ${STATUS_STYLE[status]}`}>{status}</span>
+              <span className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium ${STATUS_STYLE[status]}`}>{status}</span>
             </div>
             <p className="text-sm text-slate-400">
               Du {new Date(c.start).toLocaleDateString('fr-FR')} au {new Date(c.end).toLocaleDateString('fr-FR')}
