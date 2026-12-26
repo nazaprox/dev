@@ -72,6 +72,7 @@ export const QUANTUM_SECONDS = 15
 export const OFFLINE_CAP_DEFAULT = 8 * 3600
 export const OFFLINE_CAP_SKILL = 24 * 3600
 const SAVE_KEY = 'cyberferme:save'
+const SUFFIXES = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx']
 
 export type EventId = 'subvention' | 'frenzy' | 'quantum' | 'trap'
 
@@ -368,8 +369,6 @@ export function evaluateAchievements(s: FermeState): string[] {
 }
 
 // Format court : 1,25 K, 4,80 M, 9,12 B, 1,05 T…
-const SUFFIXES = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx']
-
 export function formatNumber(n: number): string {
   if (n < 1000) return Math.floor(n).toLocaleString('fr-FR')
   let k = 0
