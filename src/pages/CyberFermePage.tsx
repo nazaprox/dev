@@ -1,37 +1,42 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import {
-  GENERATORS,
-  MAX_HEAT,
-  OPTIMAL_MAX,
-  OPTIMAL_MIN,
-  UPGRADES,
-  activateBoost,
-  buyGenerator,
-  buyUpgrade,
+  ACHIEVEMENTS,
+  ALGOS,
+  BUILDINGS,
+  HEAT_MAX,
+  HEAT_MIN,
+  SKILLS,
+  availableParams,
+  buildingCost,
+  buyAlgo,
+  buyBuilding,
+  buySkill,
   canPrestige,
   claimEvent,
   click,
-  clickValue,
+  clickPower,
   createFerme,
-  generatorCost,
+  formatNumber,
+  isBlocked,
   isOptimal,
   loadFerme,
+  milestoneMultiplier,
   offlineGain,
+  optimalRange,
   owned,
-  perSecond,
   prestige,
   prestigeGain,
+  production,
   saveFerme,
-  spawnEvent,
   tick,
   versionName,
+  type EventId,
   type FermeState,
 } from '../games/cyberferme/fermeLogic'
 import { playTick } from '../games/cyberferme/sound'
 
-const fmt = (n: number) =>
-  n < 1000 ? Math.floor(n).toLocaleString('fr-FR') : new Intl.NumberFormat('fr-FR', { notation: 'compact', maximumFractionDigits: 1 }).format(n)
+type Tab = 'materiel' | 'algos' | 'prestige'
 
 interface Particle {
   id: number
@@ -40,41 +45,48 @@ interface Particle {
   text: string
 }
 
+const STAGES = [
+  { min: 0, name: 'Chambre étudiante', icon: '🛏️', from: 'from-slate-700', to: 'to-slate-900' },
+  { min: 1e4, name: 'Garage', icon: '🔧', from: 'from-amber-800', to: 'to-slate-900' },
+  { min: 1e6, name: 'Salle serveur', icon: '🖥️', from: 'from-sky-800', to: 'to-slate-950' },
+  { min: 1e8, name: 'Data center orbital', icon: '🛰️', from: 'from-indigo-700', to: 'to-black' },
+]
+
+function stageOf(total: number) {
+  return [...STAGES].reverse().find((st) => total >= st.min) ?? STAGES[0]
+}
+
 export default function CyberFermePage() {
   const [start] = useState(() => {
     const loaded = loadFerme()
     return loaded.savedAt ? offlineGain(loaded, Date.now()) : { state: createFerme(), gained: 0 }
   })
   const [state, setState] = useState<FermeState>(start.state)
-  const [welcome, setWelcome] = useState(start.gained)
+  const [offlineGainShown, setOfflineGainShown] = useState(start.gained)
+  const [tab, setTab] = useState<Tab>('materiel')
   const [particles, setParticles] = useState<Particle[]>([])
-  const [eventPos, setEventPos] = useState({ x: 50, y: 50 })
+  const [eventPos, setEventPos] = useState({ x: 50, y: 40 })
   const stateRef = useRef(state)
   stateRef.current = state
+  const lastTick = useRef(Date.now())
   const particleId = useRef(0)
+  const cpu = useRef<HTMLButtonElement>(null)
   const surface = useRef<HTMLDivElement>(null)
 
+  // Boucle en temps réel : le delta réel reste juste même si l'onglet est en arrière-plan.
   useEffect(() => {
-    const id = window.setInterval(() => setState((s) => tick(s, 0.1)), 100)
+    const id = window.setInterval(() => {
+      const now = Date.now()
+      const dt = Math.min((now - lastTick.current) / 1000, 3600)
+      lastTick.current = now
+      setState((s) => tick(s, dt))
+    }, 100)
     return () => window.clearInterval(id)
   }, [])
 
-  // Un événement apparaît au hasard toutes les 15 à 30 secondes.
+  // Sauvegarde toutes les 10 secondes et à la fermeture de l'onglet.
   useEffect(() => {
-    let timer: number
-    const schedule = () => {
-      timer = window.setTimeout(() => {
-        setEventPos({ x: 15 + Math.random() * 65, y: 15 + Math.random() * 60 })
-        setState((s) => spawnEvent(s))
-        schedule()
-      }, (15 + Math.random() * 15) * 1000)
-    }
-    schedule()
-    return () => window.clearTimeout(timer)
-  }, [])
-
-  useEffect(() => {
-    const id = window.setInterval(() => saveFerme(stateRef.current), 5000)
+    const id = window.setInterval(() => saveFerme(stateRef.current), 10000)
     const onHide = () => saveFerme(stateRef.current)
     window.addEventListener('pagehide', onHide)
     return () => {
@@ -84,172 +96,281 @@ export default function CyberFermePage() {
   }, [])
 
   function onCpuDown(e: ReactPointerEvent<HTMLButtonElement>) {
+    const current = stateRef.current
+    if (isBlocked(current)) return
     const rect = surface.current?.getBoundingClientRect()
-    const x = rect ? e.clientX - rect.left : 0
-    const y = rect ? e.clientY - rect.top : 0
-    const gain = clickValue(stateRef.current)
+    const x = rect ? e.clientX - (rect.left) : 0
+    const y = rect ? e.clientY - (rect.top) : 0
+    const value = clickPower(current)
     const id = ++particleId.current
-    setParticles((p) => [...p.slice(-12), { id, x, y, text: `+${fmt(gain)}` }])
+    setParticles((p) => [...p.slice(-10), { id, x, y, text: `+${formatNumber(value)}` }])
     window.setTimeout(() => setParticles((p) => p.filter((q) => q.id !== id)), 800)
-    playTick()
+    playTick(current.heat)
+    const el = cpu.current
+    if (el) {
+      el.classList.remove('animate-shake')
+      void el.offsetWidth
+      el.classList.add('animate-shake')
+    }
     setState((s) => click(s))
   }
+
+  function spawnPosition() {
+    setEventPos({ x: 10 + Math.random() * 60, y: 10 + Math.random() * 55 })
+  }
+
+  useEffect(() => {
+    if (state.event && state.event.left > 11.9) spawnPosition()
+  }, [state.event])
 
   function reset() {
     if (!window.confirm('Effacer toute ta progression ?')) return
     const fresh = createFerme()
     setState(fresh)
-    setWelcome(0)
+    setOfflineGainShown(0)
     saveFerme(fresh)
   }
 
   function doPrestige() {
-    if (!window.confirm(`Réentraîner le modèle ? Tu gagneras ${prestigeGain(state.total)} paramètre(s) et tout le matériel repartira de zéro.`)) return
+    const gain = prestigeGain(state.total)
+    if (!window.confirm(`Réentraîner le modèle ? Tu gagneras ${gain} paramètre(s) et le matériel repartira de zéro.`)) return
     setState((s) => prestige(s))
   }
 
-  const zone = isOptimal(state.heat) ? 'Zone optimale : production ×2' : state.throttle > 0 ? 'Thermal throttling : ×0,5' : state.heat > OPTIMAL_MAX ? 'Trop chaud, ralentis !' : 'Trop froid, clique pour monter'
-  const heatColor = isOptimal(state.heat) ? 'bg-emerald-400' : state.heat > OPTIMAL_MAX ? 'bg-orange-400' : 'bg-sky-400'
+  const prod = production(state)
+  const stage = stageOf(state.total)
+  const [lo, hi] = optimalRange(state)
+  const heatPct = ((state.heat - HEAT_MIN) / (HEAT_MAX - HEAT_MIN)) * 100
+  const heatBar = isBlocked(state) ? 'bg-red-600' : state.heat > hi ? 'bg-red-500' : isOptimal(state) ? 'bg-emerald-400' : 'bg-sky-400'
+  const unlockedCount = state.achievements.length
 
   return (
-    <section className="flex flex-col items-center gap-5">
+    <section className="relative left-1/2 flex w-[min(72rem,100vw)] -translate-x-1/2 flex-col gap-6 px-4">
       <div className="text-center">
         <h1 className="text-3xl font-bold tracking-tight">Cyber-Ferme d’IA</h1>
-        <p className="mt-1 text-sm text-slate-400">
-          Du vieux PC au data center : entraîne des modèles toujours plus puissants.
-        </p>
+        <p className="mt-1 text-sm text-slate-400">Du vieux PC au data center : clique, garde la puce au frais, réentraîne tes modèles.</p>
       </div>
 
-      {welcome > 0 && (
-        <p className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-300" role="status">
-          Pendant ton absence : +{fmt(welcome)} tokens
-        </p>
-      )}
+      <div className="grid gap-6 lg:grid-cols-3">
+        {/* Colonne gauche : action */}
+        <div className="flex flex-col items-center gap-4 rounded-3xl border border-slate-800 bg-slate-900/60 p-5">
+          <div className="text-center">
+            <p className="text-4xl font-bold tabular-nums">{formatNumber(state.tokens)}</p>
+            <p className="text-sm text-slate-400">tokens · {formatNumber(prod)} /s</p>
+          </div>
 
-      <div className="text-center">
-        <p className="text-4xl font-bold tabular-nums">{fmt(state.tokens)} <span className="text-lg text-slate-400">tokens</span></p>
-        <p className="text-sm text-slate-400">
-          {fmt(perSecond(state))} /s · {versionName(state.generation)} · paramètres : {state.params}
-        </p>
-      </div>
+          <div ref={surface} className="relative flex w-full justify-center py-2">
+            <button
+              ref={cpu}
+              type="button"
+              onPointerDown={onCpuDown}
+              disabled={isBlocked(state)}
+              aria-label="Processeur central"
+              className="flex h-44 w-44 touch-manipulation select-none flex-col items-center justify-center rounded-3xl bg-gradient-to-br from-slate-700 to-slate-900 font-mono text-slate-100 shadow-[inset_0_0_0_2px_rgba(255,255,255,0.08),0_10px_40px_rgba(16,185,129,0.25)] transition-transform active:scale-95 disabled:opacity-60"
+            >
+              <span className="text-xs text-emerald-400">CPU</span>
+              <span className="mt-1 text-lg font-bold">{formatNumber(clickPower(state))}</span>
+              <span className="text-[10px] text-slate-400">par clic</span>
+            </button>
+            {particles.map((p) => (
+              <span key={p.id} className="pointer-events-none absolute animate-float font-bold text-emerald-300" style={{ left: p.x, top: p.y }}>
+                {p.text}
+              </span>
+            ))}
+          </div>
 
-      <div className="w-full max-w-sm">
-        <div className="mb-1 flex justify-between text-xs text-slate-400">
-          <span>Température</span>
-          <span>{Math.round(state.heat)} °C / {MAX_HEAT} °C</span>
+          <div className="w-full">
+            <div className="mb-1 flex justify-between text-xs text-slate-400">
+              <span>Température</span>
+              <span className="tabular-nums">{Math.round(state.heat)} °C</span>
+            </div>
+            <div className="relative h-4 overflow-hidden rounded-full bg-slate-800">
+              <div className="absolute top-0 h-full bg-emerald-500/20" style={{ left: `${((lo - HEAT_MIN) / (HEAT_MAX - HEAT_MIN)) * 100}%`, width: `${((hi - lo) / (HEAT_MAX - HEAT_MIN)) * 100}%` }} />
+              <div className={`h-full rounded-full transition-all duration-150 ${heatBar}`} style={{ width: `${heatPct}%` }} />
+            </div>
+            <p className="mt-1 text-center text-xs text-slate-300">
+              {isBlocked(state)
+                ? `Surchauffe ! Puce bloquée ${Math.ceil(state.blockLeft)} s`
+                : isOptimal(state)
+                  ? 'Zone optimale : production ×2'
+                  : state.heat > hi
+                    ? 'Trop chaud, ralentis'
+                    : 'Froid, clique pour monter'}
+            </p>
+            <p className="mt-1 text-center text-[11px] text-slate-500">
+              Zone {lo}–{hi} °C · clic +3 °C · refroidissement −4 °C/s
+            </p>
+          </div>
+
+          {state.frenzy > 0 && <p className="rounded-lg bg-fuchsia-500/20 px-3 py-1 text-sm text-fuchsia-200">Frénésie ×7 · {Math.ceil(state.frenzy)} s</p>}
+          {state.quantum > 0 && <p className="rounded-lg bg-indigo-500/20 px-3 py-1 text-sm text-indigo-200">Surcharge quantique ×77 · {Math.ceil(state.quantum)} s</p>}
         </div>
-        <div className="relative h-3 overflow-hidden rounded-full bg-slate-800">
-          <div className="absolute top-0 h-full bg-emerald-500/20" style={{ left: `${OPTIMAL_MIN}%`, width: `${OPTIMAL_MAX - OPTIMAL_MIN}%` }} />
-          <div className={`h-full rounded-full transition-all duration-150 ${heatColor}`} style={{ width: `${Math.min(100, state.heat)}%` }} />
+
+        {/* Colonne centrale : évolution et événements */}
+        <div className="flex flex-col gap-4">
+          <div className={`relative flex min-h-64 flex-col items-center justify-center overflow-hidden rounded-3xl border border-slate-800 bg-gradient-to-b ${stage.from} ${stage.to} p-6`}>
+            <p className="text-6xl" aria-hidden="true">{stage.icon}</p>
+            <p className="mt-3 text-lg font-semibold">{stage.name}</p>
+            <p className="text-xs text-slate-400">{versionName(state.generation)} · {formatNumber(state.total)} tokens produits</p>
+            <div className="mt-4 flex max-w-xs flex-wrap justify-center gap-1">
+              {Array.from({ length: Math.min(60, BUILDINGS.reduce((n, b) => n + owned(state, b.id), 0)) }).map((_, i) => (
+                <span key={i} className="h-2 w-2 rounded-sm bg-emerald-400/80" />
+              ))}
+            </div>
+            {state.event && (
+              <button
+                type="button"
+                onPointerDown={() => setState((s) => claimEvent(s))}
+                className="absolute animate-pulse rounded-xl bg-amber-400 px-3 py-2 text-xs font-bold text-amber-950 shadow-lg"
+                style={{ left: `${eventPos.x}%`, top: `${eventPos.y}%` }}
+              >
+                {eventLabel(state.event.id)} · {Math.ceil(state.event.left)} s
+              </button>
+            )}
+          </div>
+
+          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4">
+            <div className="mb-2 flex justify-between text-sm">
+              <span className="font-semibold">Succès</span>
+              <span className="text-slate-400">{unlockedCount} / {ACHIEVEMENTS.length} · bonus +{unlockedCount}%</span>
+            </div>
+            <div className="grid grid-cols-1 gap-1.5 text-xs sm:grid-cols-2 lg:grid-cols-3">
+              {ACHIEVEMENTS.filter((a) => !a.hidden).slice(0, 12).map((a) => (
+                <span key={a.id} className={`rounded-md px-2 py-1 ${state.achievements.includes(a.id) ? 'bg-emerald-500/15 text-emerald-300' : 'bg-slate-800 text-slate-500'}`}>
+                  {a.name}
+                </span>
+              ))}
+            </div>
+          </div>
         </div>
-        <p className="mt-1 text-center text-xs text-slate-300">{zone}</p>
+
+        {/* Colonne droite : boutique à onglets */}
+        <div className="flex flex-col gap-3 rounded-3xl border border-slate-800 bg-slate-900/60 p-4">
+          <div role="tablist" className="grid grid-cols-3 gap-1 rounded-xl bg-slate-800 p-1 text-xs sm:text-sm">
+            {(['materiel', 'algos', 'prestige'] as Tab[]).map((t) => (
+              <button
+                key={t}
+                type="button"
+                role="tab"
+                aria-selected={tab === t}
+                onClick={() => setTab(t)}
+                className={`whitespace-nowrap rounded-lg py-2 font-medium ${tab === t ? 'bg-white text-slate-900' : 'text-slate-300'}`}
+              >
+                {t === 'materiel' ? 'Matériel' : t === 'algos' ? 'Algos' : 'Prestige'}
+              </button>
+            ))}
+          </div>
+
+          {tab === 'materiel' && (
+            <div className="flex flex-col gap-2">
+              {BUILDINGS.map((b) => {
+                const count = owned(state, b.id)
+                const cost = buildingCost(b, count)
+                const next = [25, 50, 100, 200].find((t) => t > count)
+                return (
+                  <button
+                    key={b.id}
+                    type="button"
+                    disabled={state.tokens < cost}
+                    onClick={() => setState((s) => buyBuilding(s, b.id))}
+                    className="flex flex-col gap-1 rounded-xl border border-slate-800 bg-slate-800/50 px-3 py-2.5 text-left enabled:hover:border-slate-600 disabled:opacity-50"
+                  >
+                    <span className="flex justify-between text-sm">
+                      <span className="font-semibold">{b.name}</span>
+                      <span className="whitespace-nowrap font-mono">{formatNumber(cost)}</span>
+                    </span>
+                    <span className="flex justify-between text-xs text-slate-400">
+                      <span>+{formatNumber(b.tps * milestoneMultiplier(count))}/s · possédés {count}</span>
+                      <span>{next ? `palier ${next}` : 'paliers atteints'}</span>
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          )}
+
+          {tab === 'algos' && (
+            <div className="flex flex-col gap-2">
+              {ALGOS.map((a) => {
+                const bought = state.algos.includes(a.id)
+                return (
+                  <button
+                    key={a.id}
+                    type="button"
+                    disabled={bought || state.tokens < a.cost}
+                    onClick={() => setState((s) => buyAlgo(s, a.id))}
+                    className="flex flex-col gap-1 rounded-xl border border-slate-800 bg-slate-800/50 px-3 py-2.5 text-left enabled:hover:border-slate-600 disabled:opacity-50"
+                  >
+                    <span className="flex justify-between text-sm">
+                      <span className="font-semibold">{a.name}</span>
+                      <span className="whitespace-nowrap font-mono">{bought ? 'Acheté' : formatNumber(a.cost)}</span>
+                    </span>
+                    <span className="text-xs text-slate-400">{a.description}</span>
+                  </button>
+                )
+              })}
+            </div>
+          )}
+
+          {tab === 'prestige' && (
+            <div className="flex flex-col gap-3">
+              <p className="text-sm text-slate-300">
+                Paramètres d’or : <strong>{state.params}</strong> · disponibles : <strong>{availableParams(state)}</strong> · bonus production +{state.params * 5}%
+              </p>
+              {SKILLS.map((sk) => {
+                const bought = state.skills.includes(sk.id)
+                return (
+                  <button
+                    key={sk.id}
+                    type="button"
+                    disabled={bought || availableParams(state) < sk.cost}
+                    onClick={() => setState((s) => buySkill(s, sk.id))}
+                    className="flex flex-col gap-1 rounded-xl border border-slate-800 bg-slate-800/50 px-3 py-2.5 text-left enabled:hover:border-slate-600 disabled:opacity-50"
+                  >
+                    <span className="flex justify-between text-sm">
+                      <span className="font-semibold">{sk.name}</span>
+                      <span>{bought ? 'Débloqué' : `${sk.cost} params`}</span>
+                    </span>
+                    <span className="text-xs text-slate-400">{sk.description}</span>
+                  </button>
+                )
+              })}
+              <button
+                type="button"
+                onClick={doPrestige}
+                disabled={!canPrestige(state)}
+                className="rounded-xl bg-gradient-to-r from-fuchsia-500 to-indigo-500 py-3 font-bold text-white disabled:opacity-40"
+              >
+                {canPrestige(state)
+                  ? `Réentraîner → ${versionName(state.generation + 1)} (+${prestigeGain(state.total)} paramètre${prestigeGain(state.total) > 1 ? 's' : ''})`
+                  : 'Réentraînement à 1 000 000 tokens'}
+              </button>
+              <p className="text-xs text-slate-500">Algorithmes et matériel sont perdus au réentraînement. Les paramètres et succès restent.</p>
+            </div>
+          )}
+        </div>
       </div>
 
-      <div ref={surface} className="relative flex w-full max-w-sm justify-center py-4">
-        <button
-          type="button"
-          onPointerDown={onCpuDown}
-          aria-label="Processeur central"
-          className="flex h-52 w-52 touch-manipulation select-none flex-col items-center justify-center rounded-3xl bg-gradient-to-br from-slate-700 to-slate-900 font-mono text-slate-100 shadow-[inset_0_0_0_2px_rgba(255,255,255,0.08),0_10px_40px_rgba(16,185,129,0.25)] transition-transform active:scale-95"
-        >
-          <span className="text-sm text-emerald-400">CPU</span>
-          <span className="mt-1 text-xl font-bold">{fmt(clickValue(state))}</span>
-          <span className="text-xs text-slate-400">par clic</span>
-        </button>
-        {particles.map((p) => (
-          <span
-            key={p.id}
-            className="pointer-events-none absolute animate-[float_0.8s_ease-out_forwards] font-bold text-emerald-300"
-            style={{ left: p.x, top: p.y }}
-          >
-            {p.text}
-          </span>
-        ))}
-        {state.event && (
-          <button
-            type="button"
-            onPointerDown={() => setState((s) => claimEvent(s))}
-            className="absolute animate-pulse rounded-xl bg-amber-400 px-3 py-2 text-sm font-bold text-amber-950 shadow-lg"
-            style={{ left: `${eventPos.x}%`, top: `${eventPos.y}%` }}
-          >
-            {state.event.id === 'bug' ? '🐞 Bug critique à corriger' : '⚡ Subvention tech'} · {Math.ceil(state.event.left)} s
+      {offlineGainShown > 0 && (
+        <div role="dialog" aria-label="Gains hors ligne" className="fixed inset-x-4 bottom-6 z-20 mx-auto max-w-sm rounded-2xl border border-emerald-500/40 bg-slate-900 p-5 shadow-2xl">
+          <p className="font-semibold">Vos serveurs ont tourné pendant ton absence</p>
+          <p className="mt-1 text-2xl font-bold text-emerald-300">+{formatNumber(offlineGainShown)} tokens</p>
+          <button type="button" onClick={() => setOfflineGainShown(0)} className="mt-3 w-full rounded-xl bg-white py-2.5 font-semibold text-slate-900">
+            Super
           </button>
-        )}
-      </div>
-
-      <button
-        type="button"
-        onClick={() => setState((s) => activateBoost(s))}
-        disabled={state.boost > 0}
-        className="w-full max-w-md rounded-xl border border-sky-500/50 bg-sky-500/10 py-3 font-semibold text-sky-200 disabled:opacity-50"
-      >
-        {state.boost > 0 ? `Refroidissement azote actif · ×3 (${Math.ceil(state.boost)} s)` : 'Refroidissement azote liquide ×3 · 2 min'}
-      </button>
-
-      <div className="w-full max-w-md">
-        <h2 className="mb-2 font-semibold">Matériel</h2>
-        <div className="flex flex-col gap-2">
-          {GENERATORS.map((gen) => {
-            const count = owned(state, gen.id)
-            const cost = generatorCost(gen, count)
-            return (
-              <button
-                key={gen.id}
-                type="button"
-                disabled={state.tokens < cost}
-                onClick={() => setState((s) => buyGenerator(s, gen.id))}
-                className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-800/50 px-4 py-3 text-left transition enabled:hover:border-slate-600 disabled:opacity-50"
-              >
-                <span>
-                  <span className="font-semibold">{gen.name}</span>
-                  <span className="ml-2 text-xs text-slate-400">+{fmt(gen.cps)}/s · {count}</span>
-                </span>
-                <span className="font-mono text-sm">{fmt(cost)}</span>
-              </button>
-            )
-          })}
         </div>
-      </div>
-
-      <div className="w-full max-w-md">
-        <h2 className="mb-2 font-semibold">Améliorations</h2>
-        <div className="flex flex-col gap-2">
-          {UPGRADES.map((u) => {
-            const bought = state.bought.includes(u.id)
-            return (
-              <button
-                key={u.id}
-                type="button"
-                disabled={bought || state.tokens < u.cost}
-                onClick={() => setState((s) => buyUpgrade(s, u.id))}
-                className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-800/50 px-4 py-3 text-left transition enabled:hover:border-slate-600 disabled:opacity-50"
-              >
-                <span>
-                  <span className="font-semibold">{u.name}</span>
-                  <span className="ml-2 text-xs text-slate-400">
-                    {u.effect === 'cooling' ? `refroidit +${u.amount}/s` : `+${u.amount} par clic`}
-                  </span>
-                </span>
-                <span className="font-mono text-sm">{bought ? 'Acheté' : fmt(u.cost)}</span>
-              </button>
-            )
-          })}
-        </div>
-      </div>
-
-      {canPrestige(state) && (
-        <button
-          type="button"
-          onClick={doPrestige}
-          className="w-full max-w-md rounded-xl bg-gradient-to-r from-fuchsia-500 to-indigo-500 py-4 font-bold text-white shadow-xl active:scale-[0.98]"
-        >
-          Réentraîner le modèle → {versionName(state.generation + 1)} (+{prestigeGain(state.total)} paramètre{prestigeGain(state.total) > 1 ? 's' : ''})
-        </button>
       )}
 
-      <button type="button" onClick={reset} className="mt-2 text-sm text-slate-500 underline underline-offset-4">
+      <button type="button" onClick={reset} className="self-center text-sm text-slate-500 underline underline-offset-4">
         Réinitialiser la progression
       </button>
     </section>
   )
+}
+
+function eventLabel(id: EventId): string {
+  if (id === 'subvention') return '🟢 Subvention Open-Source'
+  if (id === 'frenzy') return '⚡ Frénésie de tokens'
+  if (id === 'quantum') return '🔵 Surcharge quantique'
+  return '🔴 Prompt malveillant'
 }

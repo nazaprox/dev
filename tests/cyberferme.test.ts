@@ -1,119 +1,198 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
-  BOOST_SECONDS,
-  EVENT_GAIN_SECONDS,
-  MAX_HEAT,
+  BLOCK_SECONDS,
+  BLOCK_SECONDS_PASSIVE,
+  HEAT_MIN,
+  OFFLINE_CAP_DEFAULT,
   PRESTIGE_AT,
-  THROTTLE_RESET_HEAT,
-  activateBoost,
-  buyGenerator,
-  buyUpgrade,
-  canPrestige,
+  buildingCost,
+  buyAlgo,
+  buyBuilding,
+  buySkill,
   claimEvent,
   click,
   createFerme,
-  factor,
+  formatNumber,
+  isBlocked,
   loadFerme,
+  milestoneMultiplier,
   offlineGain,
-  perSecond,
+  optimalRange,
   prestige,
   prestigeGain,
+  production,
+  rawTps,
   saveFerme,
-  spawnEvent,
+  startVersion,
   tick,
   versionName,
   type FermeState,
 } from '../src/games/cyberferme/fermeLogic'
 
 beforeEach(() => localStorage.clear())
-
 const with_ = (o: Partial<FermeState>): FermeState => ({ ...createFerme(0), ...o })
+const noRandom = () => 0.99
 
-describe('cyber-ferme : chaleur et production', () => {
-  it('la production est doublée dans la zone optimale', () => {
-    expect(factor(with_({ heat: 60 }))).toBe(2)
-    expect(factor(with_({ heat: 90 }))).toBe(1)
+describe('chaleur', () => {
+  it('un clic ajoute +3 °C', () => {
+    expect(click(with_({ heat: 40 }), noRandom).heat).toBe(43)
   })
-  it('un clic réchauffe le processeur', () => {
-    const s = click(with_({ heat: 60 }))
-    expect(s.heat).toBeGreaterThan(60)
+  it('la température redescend de 4 °C par seconde', () => {
+    expect(tick(with_({ heat: 60 }), 1, noRandom).heat).toBeCloseTo(56, 5)
   })
-  it('atteindre 100 °C déclenche le throttling et refroidit le processeur', () => {
-    const s = click(with_({ heat: MAX_HEAT - 2 }))
-    expect(s.throttle).toBeGreaterThan(0)
-    expect(s.heat).toBe(THROTTLE_RESET_HEAT)
-    expect(factor(s)).toBe(0.5)
+  it('elle ne descend jamais sous 20 °C', () => {
+    expect(tick(with_({ heat: 21 }), 10, noRandom).heat).toBe(HEAT_MIN)
   })
-  it('le refroidissement fait baisser la température avec le temps', () => {
-    expect(tick(with_({ heat: 80 }), 1).heat).toBeLessThan(80)
+  it('la zone optimale est 65–85 °C et double la production', () => {
+    expect(optimalRange(createFerme(0))).toEqual([65, 85])
+    const s = with_({ owned: { pc: 10 }, heat: 70 })
+    expect(production(s)).toBeCloseTo(rawTps(s) * 2, 5)
+  })
+  it('la compétence passif élargit la zone à 55–90 °C', () => {
+    expect(optimalRange(with_({ skills: ['passif'] }))).toEqual([55, 90])
+  })
+  it('atteindre 100 °C bloque la puce et compte une surchauffe', () => {
+    const s = click(with_({ heat: 98 }), noRandom)
+    expect(isBlocked(s)).toBe(true)
+    expect(s.blockLeft).toBe(BLOCK_SECONDS)
+    expect(s.surchauffes).toBe(1)
+  })
+  it('pendant le blocage, aucun clic ni production', () => {
+    const blocked = with_({ owned: { pc: 5 }, blockLeft: 3 })
+    expect(production(blocked)).toBe(0)
+    expect(click(blocked, noRandom)).toBe(blocked)
+  })
+  it('la compétence passif réduit la surchauffe à 2 s', () => {
+    const s = click(with_({ heat: 98, skills: ['passif'] }), noRandom)
+    expect(s.blockLeft).toBe(BLOCK_SECONDS_PASSIVE)
   })
 })
 
-describe('cyber-ferme : achats et production', () => {
-  it('acheter un vieux PC augmente la production', () => {
-    const s = buyGenerator({ ...createFerme(0), tokens: 100 }, 'pc')
-    expect(perSecond({ ...s, heat: 90 })).toBe(1)
+describe('matériel et paliers', () => {
+  it('le prix suit 1,15 à la puissance du nombre possédé', () => {
+    const pc = { id: 'pc' as const, name: '', baseCost: 100, tps: 4 }
+    expect(buildingCost(pc, 0)).toBe(100)
+    expect(buildingCost(pc, 10)).toBe(Math.floor(100 * Math.pow(1.15, 10)))
+  })
+  it('acheter un script augmente la production', () => {
+    const s = buyBuilding({ ...createFerme(0), tokens: 100 }, 'script')
+    expect(rawTps(s)).toBe(0.5)
+  })
+  it('chaque palier (25, 50, 100, 200) double la production de l’unité', () => {
+    expect(milestoneMultiplier(24)).toBe(1)
+    expect(milestoneMultiplier(25)).toBe(2)
+    expect(milestoneMultiplier(200)).toBe(16)
   })
   it('un achat impossible ne change rien', () => {
     const s = createFerme(0)
-    expect(buyGenerator(s, 'rack')).toBe(s)
-  })
-  it('une amélioration de refroidissement baisse la température plus vite', () => {
-    const base = with_({ heat: 80, tokens: 3000 })
-    const cooled = buyUpgrade(base, 'pate')
-    expect(tick(cooled, 1).heat).toBeLessThan(tick(base, 1).heat)
-  })
-  it('le boost x3 double la production au-dessus de la zone optimale', () => {
-    const s = activateBoost(with_({ heat: 90 }))
-    expect(s.boost).toBe(BOOST_SECONDS)
-    expect(factor(s)).toBe(3)
+    expect(buyBuilding(s, 'quantum')).toBe(s)
   })
 })
 
-describe('cyber-ferme : événements', () => {
-  it('cliquer un événement rapporte 30 secondes de production', () => {
-    const s = with_({ owned: { pc: 10 }, heat: 90, event: { id: 'bug', left: 5 } })
-    const gained = claimEvent(s).tokens - s.tokens
-    expect(gained).toBe(perSecond(s) * EVENT_GAIN_SECONDS)
-    expect(claimEvent(s).event).toBeNull()
+describe('algorithmes et synergies', () => {
+  it('Code optimisé double les scripts', () => {
+    const s = with_({ owned: { script: 10 }, algos: ['code-opt'] })
+    expect(rawTps(s)).toBeCloseTo(10 * 0.5 * 2, 5)
   })
-  it('un événement disparaît après son délai', () => {
-    const s = spawnEvent(createFerme(0), () => 0.1)
-    expect(tick(s, 11).event).toBeNull()
+  it('Clavier mécanique ajoute 1 % de la production au clic', () => {
+    const base = with_({ owned: { pc: 100 }, heat: 40 })
+    const withKey = { ...base, algos: ['clavier'] }
+    expect(click(withKey, noRandom).tokens).toBeGreaterThan(click(base, noRandom).tokens)
+  })
+  it('la boucle d’auto-apprentissage augmente les GPU par script', () => {
+    const s = with_({ owned: { script: 100, gpu: 1 }, algos: ['autoapp'] })
+    const scripts = 100 * 0.5 * milestoneMultiplier(100)
+    expect(rawTps(s)).toBeCloseTo(scripts + 32 * (1 + 0.005 * 100), 5)
+  })
+  it('un algorithme ne s’achète qu’une fois', () => {
+    const s = buyAlgo({ ...createFerme(0), tokens: 10000 }, 'pate')
+    expect(buyAlgo(s, 'pate')).toBe(s)
   })
 })
 
-describe('cyber-ferme : réentraînement', () => {
-  it('le réentraînement se débloque au seuil', () => {
-    expect(canPrestige(with_({ total: PRESTIGE_AT - 1 }))).toBe(false)
-    expect(canPrestige(with_({ total: PRESTIGE_AT }))).toBe(true)
+describe('événements', () => {
+  it('la subvention donne 15 % du stock, plafonnée à 20 minutes de production', () => {
+    const s = with_({ tokens: 1000, owned: { pc: 10 }, event: { id: 'subvention', left: 5 } })
+    expect(claimEvent(s).tokens).toBeCloseTo(1150, 5)
+    const rich = with_({ tokens: 1e12, owned: { pc: 10 }, event: { id: 'subvention', left: 5 } })
+    expect(claimEvent(rich).tokens - 1e12).toBeCloseTo(1200 * rawTps(rich), 3)
   })
-  it('le réentraînement remet le matériel à zéro et garde des paramètres', () => {
-    const s = with_({ total: PRESTIGE_AT * 4, tokens: 500, owned: { pc: 3 }, params: 1, generation: 0 })
-    expect(prestigeGain(s.total)).toBe(2)
+  it('sans production, la subvention ne rapporte rien', () => {
+    const s = with_({ tokens: 1000, event: { id: 'subvention', left: 5 } })
+    expect(claimEvent(s).tokens).toBe(1000)
+  })
+  it('la frénésie multiplie la production par 7 pendant 45 s', () => {
+    const s = claimEvent(with_({ owned: { pc: 10 }, event: { id: 'frenzy', left: 5 } }))
+    expect(s.frenzy).toBe(45)
+    expect(production(s)).toBeGreaterThan(0)
+  })
+  it('le piège retire 5 % des tokens et se souvient d’avoir été vu', () => {
+    const s = claimEvent(with_({ tokens: 1000, event: { id: 'trap', left: 5 } }))
+    expect(s.tokens).toBeCloseTo(950, 5)
+    expect(s.trapSeen).toBe(true)
+  })
+  it('un événement non cliqué disparaît après 12 s', () => {
+    const s = tick(with_({ event: { id: 'frenzy', left: 1 } }), 2, noRandom)
+    expect(s.event).toBeNull()
+  })
+})
+
+describe('réentraînement', () => {
+  it('la formule de paramètres suit la racine du total', () => {
+    expect(prestigeGain(PRESTIGE_AT - 1)).toBe(0)
+    expect(prestigeGain(PRESTIGE_AT * 4)).toBe(2)
+  })
+  it('le réentraînement garde paramètres et succès, et remet le matériel à zéro', () => {
+    const s = with_({ total: PRESTIGE_AT, owned: { pc: 3 }, params: 1, achievements: ['total-1000'] })
     const next = prestige(s, 0)
     expect(next.owned).toEqual({})
-    expect(next.tokens).toBe(0)
-    expect(next.params).toBe(3)
+    expect(next.params).toBe(2)
+    expect(next.achievements).toEqual(['total-1000'])
     expect(next.generation).toBe(1)
   })
-  it('les versions suivent l’ordre v1.0 → AGI', () => {
-    expect(versionName(0)).toBe('v1.0')
+  it('la compétence cache commence la version avec 1 000 tokens et 5 scripts', () => {
+    const s = startVersion(5, 1, ['cache'], 0)
+    expect(s.tokens).toBe(1000)
+    expect(s.owned.script).toBe(5)
+  })
+  it('les versions suivent v1.0 → AGI', () => {
     expect(versionName(1)).toBe('v2.0')
-    expect(versionName(10)).toBe('AGI')
+    expect(versionName(9)).toBe('AGI')
+  })
+  it('une compétence se débloque avec des paramètres disponibles', () => {
+    const s = buySkill(with_({ params: 5 }), 'cache')
+    expect(s.skills).toEqual(['cache'])
+    expect(buySkill(with_({ params: 4 }), 'cache').skills).toEqual([])
   })
 })
 
-describe('cyber-ferme : hors ligne et sauvegarde', () => {
-  it('le gain hors ligne est calculé sans bonus de chaleur', () => {
-    const s = with_({ owned: { pc: 2 }, savedAt: 0 })
-    expect(offlineGain(s, 60_000).gained).toBe(120)
+describe('hors ligne et sauvegarde', () => {
+  it('le gain hors ligne est à 50 % et plafonné à 8 h par défaut', () => {
+    const s = with_({ owned: { pc: 1 }, savedAt: 0 })
+    const { gained } = offlineGain(s, OFFLINE_CAP_DEFAULT * 1000 * 10)
+    expect(gained).toBeCloseTo(4 * 0.5 * OFFLINE_CAP_DEFAULT, 3)
+  })
+  it('la compétence hors ligne passe à 100 % jusqu’à 24 h', () => {
+    const s = with_({ owned: { pc: 1 }, savedAt: 0, skills: ['offline'] })
+    const { gained } = offlineGain(s, 24 * 3600 * 1000)
+    expect(gained).toBeCloseTo(4 * 24 * 3600, 3)
   })
   it('la sauvegarde se recharge à l’identique', () => {
-    const s = with_({ tokens: 42, owned: { pc: 1 }, params: 2 })
-    saveFerme(s, 1000)
+    saveFerme(with_({ tokens: 42, params: 2, owned: { pc: 1 } }), 1000)
     const loaded = loadFerme(2000)
     expect(loaded.tokens).toBe(42)
     expect(loaded.params).toBe(2)
+  })
+})
+
+describe('affichage des grands nombres', () => {
+  it('utilise les suffixes K, M, B, T', () => {
+    expect(formatNumber(1250)).toBe('1,25 K')
+    expect(formatNumber(4_800_000)).toBe('4,80 M')
+    expect(formatNumber(9_120_000_000)).toBe('9,12 B')
+    expect(formatNumber(1_050_000_000_000)).toBe('1,05 T')
+  })
+  it('garde les petits nombres entiers', () => {
+    expect(formatNumber(42.7)).toBe('42')
   })
 })

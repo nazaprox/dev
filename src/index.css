@@ -13,3 +13,11 @@ body {
   from { transform: translateY(0); opacity: 1; }
   to { transform: translateY(-60px); opacity: 0; }
 }
+
+@keyframes shake {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(-2px, 1px); }
+  75% { transform: translate(2px, -1px); }
+}
+.animate-shake { animation: shake 0.15s linear; }
+.animate-float { animation: float 0.8s ease-out forwards; }
