@@ -1,4 +1,5 @@
 import { ExamSession } from './session.js'
+import { STATIC_FILES } from './site-assets.js'
 
 export { ExamSession }
 
@@ -244,6 +245,16 @@ async function route(request, env) {
   return json({ error: 'Méthode non autorisée.' }, 405)
 }
 
+const TYPES = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'application/javascript; charset=utf-8' }
+
+export function serveStatic(pathname) {
+  const path = pathname === '/' ? '/index.html' : pathname
+  const file = STATIC_FILES[path]
+  if (!file) return new Response('Introuvable', { status: 404 })
+  const ext = path.split('.').pop()
+  return new Response(file, { headers: { 'content-type': TYPES[ext] ?? 'application/octet-stream', 'cache-control': 'no-cache' } })
+}
+
 export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url)
@@ -255,6 +266,8 @@ export default {
         return json({ error: 'Erreur interne.' }, 500)
       }
     }
-    return env.ASSETS.fetch(request)
+    // En développement, Wrangler sert le dossier site/. En production, les fichiers sont intégrés au Worker.
+    if (env.ASSETS) return env.ASSETS.fetch(request)
+    return serveStatic(pathname)
   },
 }

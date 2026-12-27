@@ -11,7 +11,7 @@
     {
       "binding": "DB",
       "database_name": "epreuves",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "e0379805-dd89-4806-938e-3729b273e6ac",
       "migrations_dir": "migrations"
     }
   ],
