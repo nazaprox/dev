@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Banque d’épreuves · Maths Seconde</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">Σ</span>Pixam Academy</a>
+    <nav class="nav-links" aria-label="Navigation"><a href="/">Academy</a><a href="/cours.html">Cours</a><a href="/banque.html" aria-current="page">Banque d’épreuves</a></nav>
+    <span id="session"></span>
+  </header>
+  <main>
+    <section class="section-wrap">
+      <p class="eyebrow">BANQUE D’ÉPREUVES · COMMUNAUTÉ</p>
+      <h1>Épreuves partagées par les élèves</h1>
+      <p class="hero-lede">Chaque épreuve est relue par l’équipe avant publication. Tu peux aussi partager une épreuve en PDF (5 dépôts par jour au maximum).</p>
+      <p class="local-note" role="status" id="status"></p>
+    </section>
+
+    <section class="section-wrap" id="liste-section">
+      <div class="exam-grid" id="liste"></div>
+    </section>
+
+    <section class="card section-wrap" id="depot" hidden>
+      <h2>Partager une épreuve</h2>
+      <form id="form-depot" class="card">
+        <label>Titre <input class="text-input" name="titre" required minlength="3" maxlength="120" placeholder="Devoir du 2e trimestre"></label>
+        <div class="row">
+          <label style="flex:1">Niveau <input class="text-input" name="niveau" value="seconde" required></label>
+          <label style="flex:1">Matière <input class="text-input" name="matiere" value="mathematiques" required></label>
+          <label style="flex:1">Année <input class="text-input" name="annee" type="number" min="2000" max="2100" placeholder="2026"></label>
+        </div>
+        <label>PDF (10 Mo maximum) <input class="text-input" name="pdf" type="file" accept="application/pdf" required></label>
+        <button class="button button-dark" type="submit">Envoyer pour validation</button>
+        <p class="error" id="depot-error" role="alert"></p>
+        <p class="muted">En envoyant, tu confirmes que tu as le droit de partager ce document.</p>
+      </form>
+    </section>
+
+    <section class="card section-wrap" id="mes" hidden>
+      <h2>Mes dépôts</h2>
+      <div id="mes-liste"></div>
+    </section>
+  </main>
+  <footer class="footer">Pixam Academy · Banque d’épreuves</footer>
+  <script type="module" src="/banque.js"></script>
+</body>
+</html>

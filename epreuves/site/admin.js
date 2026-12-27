@@ -82,10 +82,70 @@ async function loadEpreuves() {
   }
 }
 
+
+async function loadDepots() {
+  const { depots } = await adminFetch('/admin/depots')
+  const box = $('liste-depots')
+  box.innerHTML = ''
+  if (!depots.length) box.append(text(document.createElement('p'), 'Aucun dépôt.'))
+  for (const d of depots) {
+    const row = document.createElement('div')
+    row.className = 'row'
+    row.style.borderTop = '1px solid var(--line)'
+    row.style.padding = '0.6rem 0'
+    const info = text(document.createElement('span'), `${d.titre} · ${d.niveau} · ${d.matiere}${d.annee ? ` · ${d.annee}` : ''} · par ${d.auteur_nom} · ${d.statut}${d.motif ? ` · motif : ${d.motif}` : ''}`)
+    const voir = text(document.createElement('a'), 'Voir le PDF')
+    voir.href = `/api/banque/depots/${encodeURIComponent(d.id)}/fichier`
+    voir.target = '_blank'
+    voir.rel = 'noopener'
+    const valider = text(document.createElement('button'), 'Valider')
+    valider.className = 'button button-outline'
+    valider.type = 'button'
+    valider.onclick = () => run(() => adminFetch(`/admin/depots/${d.id}`, { method: 'PATCH', body: { statut: 'approuve' } }))
+    const refuser = text(document.createElement('button'), 'Refuser')
+    refuser.className = 'button secondary'
+    refuser.type = 'button'
+    refuser.onclick = () => {
+      const motif = prompt('Motif du refus (visible par l’élève) :')
+      if (motif) run(() => adminFetch(`/admin/depots/${d.id}`, { method: 'PATCH', body: { statut: 'refuse', motif } }))
+    }
+    const supprimer = text(document.createElement('button'), 'Supprimer')
+    supprimer.className = 'button secondary'
+    supprimer.type = 'button'
+    supprimer.onclick = () => {
+      if (confirm(`Supprimer définitivement « ${d.titre} » et son PDF ?`)) run(() => adminFetch(`/admin/depots/${d.id}`, { method: 'DELETE' }))
+    }
+    row.append(info, voir, valider, refuser, supprimer)
+    box.append(row)
+  }
+}
+
+async function loadComptes() {
+  const { comptes } = await adminFetch('/admin/comptes')
+  const box = $('liste-comptes')
+  box.innerHTML = ''
+  for (const c of comptes) {
+    const row = document.createElement('div')
+    row.className = 'row'
+    row.style.borderTop = '1px solid var(--line)'
+    row.style.padding = '0.6rem 0'
+    const info = text(document.createElement('span'), `${c.name} · ${c.email} · ${c.role}${c.bloque ? ' · BLOQUÉ' : ''}`)
+    row.append(info)
+    if (c.role !== 'admin') {
+      const btn = text(document.createElement('button'), c.bloque ? 'Débloquer' : 'Bloquer')
+      btn.className = 'button button-outline'
+      btn.type = 'button'
+      btn.onclick = () => run(() => adminFetch(`/admin/comptes/${c.id}`, { method: 'PATCH', body: { bloque: !c.bloque } }))
+      row.append(btn)
+    }
+    box.append(row)
+  }
+}
+
 async function run(action) {
   try {
     await action()
-    await Promise.all([loadStats(), loadCours(), loadEpreuves()])
+    await Promise.all([loadStats(), loadCours(), loadEpreuves(), loadDepots(), loadComptes()])
   } catch (e) {
     alert(e.message)
   }
@@ -94,8 +154,7 @@ async function run(action) {
 document.querySelectorAll('.tab').forEach((tab) => {
   tab.onclick = () => {
     document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t === tab))
-    $('tab-cours').hidden = tab.dataset.tab !== 'cours'
-    $('tab-epreuves').hidden = tab.dataset.tab !== 'epreuves'
+    for (const name of ['cours', 'epreuves', 'depots', 'comptes']) $(`tab-${name}`).hidden = tab.dataset.tab !== name
   }
 })
 

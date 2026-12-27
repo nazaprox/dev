@@ -34,7 +34,9 @@
     }
   ],
   "vars": {
-    "ADMIN_EMAIL": "ouroladjoziyad.dev@gmail.com"
+    "ADMIN_EMAIL": "ouroladjoziyad.dev@gmail.com",
+    "PUBLIC_ORIGIN": "https://pixam-site.pages.dev",
+    "PBKDF2_ITERATIONS": "100000"
   },
   "r2_buckets": [
     {
