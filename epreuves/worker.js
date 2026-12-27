@@ -187,6 +187,11 @@ async function startExam(slug, user, env) {
   return new Response(res.body, { status: res.status, headers: { 'content-type': 'application/json; charset=utf-8' } })
 }
 
+async function examState(slug, user, env) {
+  const res = await forward(examStub(env, user.id, slug), '/state', {})
+  return new Response(res.body, { status: res.status, headers: { 'content-type': 'application/json; charset=utf-8' } })
+}
+
 async function answer(slug, request, user, env) {
   const body = await readBody(request)
   const question = await env.DB.prepare('SELECT id FROM questions WHERE id = ? AND epreuve_slug = ?')
@@ -223,7 +228,7 @@ async function route(request, env) {
   }
   if (pathname === '/api/epreuves' && method === 'GET') return listEpreuves(url, env)
 
-  const match = pathname.match(/^\/api\/epreuves\/([a-z0-9-]+)(?:\/(demarrer|reponse|soumettre))?$/)
+  const match = pathname.match(/^\/api\/epreuves\/([a-z0-9-]+)(?:\/(demarrer|reponse|soumettre|etat))?$/)
   if (!match) return json({ error: 'Route inconnue.' }, 404)
   const [, slug, action] = match
 
@@ -235,6 +240,7 @@ async function route(request, env) {
   if (action === 'demarrer' && method === 'POST') return startExam(slug, user, env)
   if (action === 'reponse' && method === 'POST') return answer(slug, request, user, env)
   if (action === 'soumettre' && method === 'POST') return submitExam(slug, user, env)
+  if (action === 'etat' && method === 'GET') return examState(slug, user, env)
   return json({ error: 'Méthode non autorisée.' }, 405)
 }
 

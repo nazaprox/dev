@@ -114,6 +114,18 @@ async function init() {
     err('Connecte-toi depuis la page d’accueil pour faire l’épreuve.')
     return
   }
+  const state = await api(`/epreuves/${slug}/etat`)
+  if (state.submitted) {
+    err('Tu as déjà soumis cette épreuve.')
+    return
+  }
+  if (state.started) {
+    // Reprise : le chronomètre reprend là où il en était, et les réponses sont restaurées.
+    $('start-row').hidden = true
+    startClock(state.startedAt + state.durationMs)
+    renderQuestions(state)
+    return
+  }
   $('start-row').hidden = false
   $('start').onclick = startExam
 }

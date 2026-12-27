@@ -18,3 +18,6 @@ button.secondary { background: transparent; color: var(--text); border: 1px soli
 .choices { display: flex; flex-direction: column; gap: 0.4rem; }
 .choices label { flex-direction: row; align-items: center; color: var(--text); font-size: 1rem; }
 .timer { font-family: ui-monospace, monospace; font-size: 1.3rem; color: var(--accent); }
+
+/* L’attribut hidden doit toujours cacher, même si une classe impose display: flex. */
+[hidden] { display: none !important; }

@@ -53,7 +53,11 @@ export class ExamSession {
     }
 
     if (url.pathname === '/state') {
-      return json(meta ?? { started: false })
+      // Reprise après rechargement : on renvoie le début, la fin et les réponses déjà saisies.
+      const stored = await storage.list({ prefix: 'a:' })
+      const answers = {}
+      for (const [key, value] of stored) answers[key.slice(2)] = value
+      return json({ ...(meta ?? { started: false }), started: Boolean(meta), answers })
     }
 
     return json({ error: 'Route inconnue.' }, 404)
