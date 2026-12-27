@@ -7,15 +7,19 @@
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <header>
-    <a href="/">Épreuves · Maths Seconde</a>
+  <header class="topbar">
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">Σ</span>Maths Seconde</a>
+    <nav class="nav-links" aria-label="Navigation"><a href="#epreuves">Les épreuves</a></nav>
     <span id="session"></span>
   </header>
   <main>
-    <h1>Banque d’épreuves : mathématiques, Seconde</h1>
-    <p class="muted">Des épreuves d’entraînement originales, à faire chronométré. Connecte-toi pour enregistrer tes résultats.</p>
+    <section class="section-wrap">
+      <p class="eyebrow">BANQUE D’ÉPREUVES · MATHÉMATIQUES · SECONDE</p>
+      <h1>Entraîne-toi en conditions réelles.</h1>
+      <p class="hero-lede">Des épreuves d’entraînement originales, à faire chronométré. Connecte-toi pour enregistrer tes résultats.</p>
+    </section>
 
-    <section class="card" id="auth" hidden>
+    <section class="card section-wrap" id="auth" hidden>
       <div class="row">
         <button id="tab-login" type="button">Se connecter</button>
         <button id="tab-register" type="button" class="secondary">Créer un compte</button>
@@ -29,10 +33,10 @@
       </form>
     </section>
 
-    <section class="card" id="epreuves">
-      <h2>Épreuves disponibles</h2>
+    <section class="section-wrap" id="epreuves">
+      <div class="section-heading"><div><p class="eyebrow">ÉPREUVES DISPONIBLES</p><h2>Choisis une épreuve.</h2></div></div>
       <p class="muted" id="loading">Chargement…</p>
-      <ul id="list" style="padding-left:1.2rem;margin:0"></ul>
+      <div class="exam-grid" id="list"></div>
     </section>
   </main>
   <script type="module" src="/index.js"></script>

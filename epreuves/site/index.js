@@ -36,17 +36,18 @@ async function renderList() {
   document.getElementById('loading').remove()
   list.innerHTML = ''
   for (const e of epreuves) {
-    const li = document.createElement('li')
-    li.style.margin = '0.5rem 0'
-    const a = document.createElement('a')
-    a.href = `/epreuve.html?slug=${encodeURIComponent(e.slug)}`
-    a.textContent = e.titre
-    a.style.color = 'var(--accent)'
-    const meta = document.createElement('div')
-    meta.className = 'muted'
-    meta.textContent = `${e.duree_min} minutes · ${e.annee ?? ''}`
-    li.append(a, meta)
-    list.append(li)
+    const card = document.createElement('a')
+    card.className = 'exam-card'
+    card.href = `/epreuve.html?slug=${encodeURIComponent(e.slug)}`
+    const tag = document.createElement('span')
+    tag.className = 'tag'
+    tag.textContent = `Seconde · ${e.annee ?? ''}`
+    const title = document.createElement('h3')
+    title.textContent = e.titre
+    const meta = document.createElement('p')
+    meta.textContent = `${e.duree_min} minutes · chronométré`
+    card.append(tag, title, meta)
+    list.append(card)
   }
 }
 
