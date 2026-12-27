@@ -37,20 +37,14 @@ function showCours(cours) {
 }
 
 if (id) {
-  $('status').textContent = 'Chargement du cours…'
-  fetch(`/api/cours/${encodeURIComponent(id)}/fichier`, { method: 'HEAD' })
-    .then((r) => {
-      if (!r.ok) throw new Error('Ce cours n’est pas disponible.')
-      $('status').textContent = ''
-      showCours({ id, titre: 'Cours' })
-      return api('/cours?niveau=seconde&matiere=mathematiques').then(({ cours }) => {
-        const found = cours.find((c) => c.id === id)
-        if (found) $('titre').textContent = found.titre
-      })
+  showCours({ id, titre: 'Cours' })
+  api('/cours?niveau=seconde&matiere=mathematiques')
+    .then(({ cours }) => {
+      const found = cours.find((c) => c.id === id)
+      if (found) $('titre').textContent = found.titre
+      else $('status').textContent = 'Ce cours n’est pas publié ou n’existe plus.'
     })
-    .catch((e) => {
-      $('status').textContent = e.message
-    })
+    .catch(() => {})
 } else {
   showList().catch((e) => {
     $('status').textContent = e.message
