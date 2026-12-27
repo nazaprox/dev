@@ -1,5 +1,5 @@
 import { ExamSession } from './session.js'
-import { STATIC_FILES } from './site-assets.js'
+import { adminRoute, downloadCours, isAdmin, listCours } from './admin.js'
 
 export { ExamSession }
 
@@ -78,7 +78,7 @@ async function currentUser(env, request) {
   const token = getCookie(request, 'sid')
   if (!token) return null
   return env.DB.prepare(
-    `SELECT u.id, u.email, u.name FROM sessions s JOIN users u ON u.id = s.user_id
+    `SELECT u.id, u.email, u.name, u.role FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.token_hash = ? AND s.expires_at > ?`,
   )
     .bind(await sha256(token), Date.now())
@@ -105,14 +105,15 @@ async function register(request, env) {
   const salt = randomHex(16)
   const id = randomHex(12)
   try {
-    await env.DB.prepare('INSERT INTO users (id, email, name, salt, pass_hash, created_at) VALUES (?, ?, ?, ?, ?, ?)')
-      .bind(id, email, name, salt, await sha256(salt + password), Date.now())
+    const role = email === String(env.ADMIN_EMAIL ?? '').toLowerCase() ? 'admin' : 'eleve'
+    await env.DB.prepare('INSERT INTO users (id, email, name, salt, pass_hash, created_at, role) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .bind(id, email, name, salt, await sha256(salt + password), Date.now(), role)
       .run()
   } catch {
     return json({ error: 'Un compte existe déjà avec cette adresse.' }, 409)
   }
   const token = await createSession(env, id)
-  return json({ id, email, name }, 201, { 'set-cookie': sessionCookie(token, SESSION_DAYS) })
+  return json({ id, email, name, role }, 201, { 'set-cookie': sessionCookie(token, SESSION_DAYS) })
 }
 
 async function login(request, env) {
@@ -124,7 +125,7 @@ async function login(request, env) {
     return json({ error: 'E-mail ou mot de passe incorrect.' }, 401)
   }
   const token = await createSession(env, user.id)
-  return json({ id: user.id, email: user.email, name: user.name }, 200, { 'set-cookie': sessionCookie(token, SESSION_DAYS) })
+  return json({ id: user.id, email: user.email, name: user.name, role: user.role }, 200, { 'set-cookie': sessionCookie(token, SESSION_DAYS) })
 }
 
 async function logout(request, env) {
@@ -227,6 +228,15 @@ async function route(request, env) {
     const user = await currentUser(env, request)
     return user ? json(user) : json({ error: 'Non connecté.' }, 401)
   }
+  if (pathname === '/api/cours' && method === 'GET') return listCours(url, env)
+  const fichier = pathname.match(/^\/api\/cours\/([a-z0-9-]+)\/fichier$/)
+  if (fichier && method === 'GET') return downloadCours(fichier[1], await currentUser(env, request), env)
+  if (pathname.startsWith('/api/admin/')) {
+    const user = await currentUser(env, request)
+    if (!user) return json({ error: 'Connecte-toi pour continuer.' }, 401)
+    if (!isAdmin(user)) return json({ error: 'Accès réservé à l’administrateur.' }, 403)
+    return adminRoute(request, env, pathname)
+  }
   if (pathname === '/api/epreuves' && method === 'GET') return listEpreuves(url, env)
 
   const match = pathname.match(/^\/api\/epreuves\/([a-z0-9-]+)(?:\/(demarrer|reponse|soumettre|etat))?$/)
@@ -245,16 +255,6 @@ async function route(request, env) {
   return json({ error: 'Méthode non autorisée.' }, 405)
 }
 
-const TYPES = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'application/javascript; charset=utf-8' }
-
-export function serveStatic(pathname) {
-  const path = pathname === '/' ? '/index.html' : pathname
-  const file = STATIC_FILES[path]
-  if (!file) return new Response('Introuvable', { status: 404 })
-  const ext = path.split('.').pop()
-  return new Response(file, { headers: { 'content-type': TYPES[ext] ?? 'application/octet-stream', 'cache-control': 'no-cache' } })
-}
-
 export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url)
@@ -266,8 +266,8 @@ export default {
         return json({ error: 'Erreur interne.' }, 500)
       }
     }
-    // En développement, Wrangler sert le dossier site/. En production, les fichiers sont intégrés au Worker.
+    // Le site statique est servi séparément. En développement, Wrangler fournit les fichiers de site/.
     if (env.ASSETS) return env.ASSETS.fetch(request)
-    return serveStatic(pathname)
+    return new Response('Introuvable', { status: 404 })
   },
 }

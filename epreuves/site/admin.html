@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <title>Administration · Maths Seconde</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">Σ</span>Administration</a>
+    <nav class="nav-links" aria-label="Navigation"><a href="/">Site</a><a href="/cours.html">Cours</a></nav>
+  </header>
+  <main>
+    <p class="error" id="denied" role="alert" hidden>Accès réservé à l’administrateur. <a href="/">Retour au site</a></p>
+
+    <div id="panel" hidden>
+      <section class="section-wrap">
+        <p class="eyebrow">TABLEAU DE BORD</p>
+        <h1>Gérer le contenu</h1>
+        <div class="grid-stats" id="stats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0.8rem;margin-top:1rem"></div>
+      </section>
+
+      <div class="row" role="tablist" aria-label="Sections">
+        <button type="button" role="tab" class="tab active" data-tab="cours">Cours</button>
+        <button type="button" role="tab" class="tab secondary" data-tab="epreuves">Épreuves</button>
+      </div>
+
+      <section class="card" id="tab-cours">
+        <h2>Ajouter un cours</h2>
+        <form id="form-cours" class="card">
+          <label>Titre <input class="text-input" name="titre" required minlength="3" maxlength="120" placeholder="Chapitre 2 : Fonctions affines"></label>
+          <div class="row">
+            <label style="flex:1">Niveau <input class="text-input" name="niveau" value="seconde" required></label>
+            <label style="flex:1">Matière <input class="text-input" name="matiere" value="mathematiques" required></label>
+            <label style="flex:1">Chapitre <input class="text-input" name="chapitre" type="number" min="0" max="99"></label>
+            <label style="flex:1">Ordre <input class="text-input" name="ordre" type="number" min="0" value="0"></label>
+          </div>
+          <label>PDF du cours <input class="text-input" name="pdf" type="file" accept="application/pdf"></label>
+          <label class="row"><input type="checkbox" name="publie"> Publier tout de suite (si un PDF est joint)</label>
+          <button class="button button-dark" type="submit">Enregistrer le cours</button>
+          <p class="error" id="cours-error" role="alert"></p>
+        </form>
+        <h2>Cours existants</h2>
+        <div id="liste-cours"></div>
+      </section>
+
+      <section class="card" id="tab-epreuves" hidden>
+        <h2>Épreuves</h2>
+        <div id="liste-epreuves"></div>
+        <h3>Nouvelle épreuve (JSON)</h3>
+        <p class="muted">Format : slug, titre, duree_min, niveau, matiere, annee, publiee, et la liste questions (id, enonce, type qcm ou court, choix, solution, points).</p>
+        <textarea class="text-input" id="epreuve-json" rows="12" style="font-family:monospace"></textarea>
+        <button class="button button-dark" id="save-epreuve" type="button">Créer l’épreuve</button>
+        <p class="error" id="epreuve-error" role="alert"></p>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="/admin.js"></script>
+</body>
+</html>
