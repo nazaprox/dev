@@ -1,0 +1,14 @@
+{
+  "name": "epreuves-maths-seconde",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --port 8788",
+    "db:migrate": "wrangler d1 migrations apply epreuves --local",
+    "test": "vitest run",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
+  }
+}

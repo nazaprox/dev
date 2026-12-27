@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Épreuves de mathématiques · Seconde</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <a href="/">Épreuves · Maths Seconde</a>
+    <span id="session"></span>
+  </header>
+  <main>
+    <h1>Banque d’épreuves : mathématiques, Seconde</h1>
+    <p class="muted">Des épreuves d’entraînement originales, à faire chronométré. Connecte-toi pour enregistrer tes résultats.</p>
+
+    <section class="card" id="auth" hidden>
+      <div class="row">
+        <button id="tab-login" type="button">Se connecter</button>
+        <button id="tab-register" type="button" class="secondary">Créer un compte</button>
+      </div>
+      <form id="form" class="card">
+        <label id="name-field" hidden>Prénom <input type="text" name="name" autocomplete="given-name"></label>
+        <label>E-mail <input type="email" name="email" required autocomplete="email"></label>
+        <label>Mot de passe <input type="password" name="password" required minlength="8" autocomplete="current-password"></label>
+        <button type="submit" id="submit">Se connecter</button>
+        <p class="error" id="auth-error" role="alert"></p>
+      </form>
+    </section>
+
+    <section class="card" id="epreuves">
+      <h2>Épreuves disponibles</h2>
+      <p class="muted" id="loading">Chargement…</p>
+      <ul id="list" style="padding-left:1.2rem;margin:0"></ul>
+    </section>
+  </main>
+  <script type="module" src="/index.js"></script>
+</body>
+</html>
