@@ -38,10 +38,10 @@
     "PUBLIC_ORIGIN": "https://pixam-site.pages.dev",
     "PBKDF2_ITERATIONS": "100000"
   },
-  "r2_buckets": [
+  "kv_namespaces": [
     {
       "binding": "FILES",
-      "bucket_name": "epreuves-fichiers"
+      "id": "63cf80f9444b4ddeab845d49e2d1e27c"
     }
   ]
 }

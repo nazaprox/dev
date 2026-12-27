@@ -72,9 +72,9 @@ export async function listCours(url, env) {
 export async function downloadCours(id, user, env) {
   const row = await env.DB.prepare('SELECT fichier_cle, publie FROM cours WHERE id = ?').bind(id).first()
   if (!row || !row.fichier_cle || (!row.publie && !isAdmin(user))) return json({ error: 'Cours introuvable.' }, 404)
-  const object = await env.FILES.get(row.fichier_cle)
-  if (!object) return json({ error: 'Fichier absent.' }, 404)
-  return new Response(object.body, {
+  const contenu = await env.FILES.get(row.fichier_cle, { type: 'arrayBuffer' })
+  if (!contenu) return json({ error: 'Fichier absent.' }, 404)
+  return new Response(contenu, {
     headers: {
       'content-type': 'application/pdf',
       'content-disposition': 'inline',
@@ -101,7 +101,7 @@ export async function adminCreateCours(request, env) {
     const problem = await validPdf(pdf)
     if (problem) return json({ errors: [problem] }, 400)
     key = `cours/${id}.pdf`
-    await env.FILES.put(key, pdf.stream(), { httpMetadata: { contentType: 'application/pdf' } })
+    await env.FILES.put(key, await pdf.arrayBuffer())
   }
   const publie = key && form.get('publie') === 'on' ? 1 : 0
   await env.DB.prepare(
@@ -145,7 +145,7 @@ export async function adminUploadPdf(id, request, env) {
   const problem = await validPdf(pdf)
   if (problem) return json({ errors: [problem] }, 400)
   const key = `cours/${id}.pdf`
-  await env.FILES.put(key, pdf.stream(), { httpMetadata: { contentType: 'application/pdf' } })
+  await env.FILES.put(key, await pdf.arrayBuffer())
   await env.DB.prepare('UPDATE cours SET fichier_cle = ? WHERE id = ?').bind(key, id).run()
   return json({ ok: true })
 }

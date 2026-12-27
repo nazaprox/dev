@@ -53,9 +53,9 @@ export async function telechargerDepot(id, user, env) {
   const row = await env.DB.prepare('SELECT fichier_cle, statut, auteur_id FROM depots WHERE id = ?').bind(id).first()
   const autorise = row && (row.statut === 'approuve' || (user && (user.id === row.auteur_id || isAdmin(user))))
   if (!autorise) return json({ error: 'Épreuve introuvable.' }, 404)
-  const objet = await env.FILES.get(row.fichier_cle)
-  if (!objet) return json({ error: 'Fichier absent.' }, 404)
-  return new Response(objet.body, {
+  const contenu = await env.FILES.get(row.fichier_cle, { type: 'arrayBuffer' })
+  if (!contenu) return json({ error: 'Fichier absent.' }, 404)
+  return new Response(contenu, {
     headers: { 'content-type': 'application/pdf', 'content-disposition': 'inline', 'cache-control': 'private, no-store' },
   })
 }
@@ -76,7 +76,7 @@ export async function deposer(request, user, env) {
 
   const id = crypto.randomUUID()
   const cle = `depots/${id}.pdf`
-  await env.FILES.put(cle, pdf.stream(), { httpMetadata: { contentType: 'application/pdf' } })
+  await env.FILES.put(cle, await pdf.arrayBuffer())
   await env.DB.prepare(
     'INSERT INTO depots (id, titre, niveau, matiere, annee, fichier_cle, statut, auteur_id, auteur_nom, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
   )
