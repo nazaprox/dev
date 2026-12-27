@@ -107,3 +107,5 @@ button.secondary { background: transparent; color: var(--ink); border: 1px solid
   #session { margin-left: auto; font-size: 0.9rem; display: flex; align-items: center; gap: 0.4rem; max-width: 100%; overflow-wrap: anywhere; }
   .section-wrap { padding-top: 2.2rem; }
 }
+
+.brand-logo { width: 34px; height: 34px; border-radius: 10px; flex: none; }
