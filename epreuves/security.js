@@ -2,7 +2,7 @@
 
 const enc = new TextEncoder()
 
-export const PBKDF2_ITERATIONS_DEFAULT = 100_000
+export const PBKDF2_ITERATIONS_DEFAULT = 10_000
 export const LIMITE_ECHECS = 5
 export const FENETRE_MS = 15 * 60_000
 

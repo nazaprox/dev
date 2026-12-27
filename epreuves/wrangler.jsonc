@@ -36,7 +36,7 @@
   "vars": {
     "ADMIN_EMAIL": "ouroladjoziyad.dev@gmail.com",
     "PUBLIC_ORIGIN": "https://pixam-site.pages.dev",
-    "PBKDF2_ITERATIONS": "100000"
+    "PBKDF2_ITERATIONS": "10000"
   },
   "kv_namespaces": [
     {
