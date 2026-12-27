@@ -15,8 +15,10 @@ describe('mots de passe', () => {
     expect(a).not.toBe(b)
   })
   it('un ancien mot de passe (sha256 salé) reste vérifiable', async () => {
-    const legacy = '5b2f4f2c4f0c3e4b8d4e6e0c1d2b3a49e0a1f2c3d4e5f60718293a4b5c6d7e8f'
-    expect(await verifyPassword('x', legacy, 'sel')).toBe(false)
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('selmotdepasse123'))
+    const legacy = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('')
+    expect(await verifyPassword('motdepasse123', legacy, 'sel')).toBe(true)
+    expect(await verifyPassword('mauvais', legacy, 'sel')).toBe(false)
   })
 })
 
