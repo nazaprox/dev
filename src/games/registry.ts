@@ -45,4 +45,24 @@ export const games: GameInfo[] = [
     name: 'Cyber-Ferme d’IA',
     description: 'Du vieux PC au data center : clique, surveille la température et réentraîne tes modèles.',
   },
+  {
+    slug: 'memory',
+    name: 'Memory',
+    description: 'Retourne deux cartes pour trouver les paires, en 4×4 ou 6×6.',
+  },
+  {
+    slug: 'mastermind',
+    name: 'Mastermind',
+    description: 'Trouve la combinaison secrète de 4 couleurs en 10 essais.',
+  },
+  {
+    slug: 'simon',
+    name: 'Simon',
+    description: 'Répète la séquence de couleurs qui s’allonge à chaque tour.',
+  },
+  {
+    slug: 'sudoku',
+    name: 'Sudoku',
+    description: 'Grilles 9×9 en trois niveaux, avec mode notes et vérification.',
+  },
 ]

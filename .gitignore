@@ -9,3 +9,7 @@ e2e/screenshots
 e2e/report
 test-results
 reports
+
+# Wrangler (état local)
+.wrangler/
+epreuves/.wrangler/
