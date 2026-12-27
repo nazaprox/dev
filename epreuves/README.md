@@ -65,3 +65,17 @@ Site d’entraînement : épreuves chronométrées, notées automatiquement, ave
 - Le Durable Object garde la tentative tant que la base existe ; les anciennes tentatives ne sont jamais purgées.
 - Pas de sauvegarde automatique de la base D1 configurée.
 - Les tests de bout en bout (Playwright) ne sont pas encore dans le dépôt de ce projet.
+
+## Mise à jour : sécurité, banque communautaire, administration
+
+- **Pixam Academy** (cours en PDF, entraînements) et **Banque d’épreuves** (dépôts communautaires) sont séparées : routes, tables et pages distinctes.
+- **Sécurité** : mots de passe en PBKDF2-SHA256 (`PBKDF2_ITERATIONS`, 100 000 par défaut), limitation à 5 échecs par compte pendant 15 minutes, contrôle d'origine des écritures (`PUBLIC_ORIGIN`), en-têtes et politique de contenu (`site/_headers`).
+- **Modération** : les dépôts communautaires ne sont visibles qu'après validation ; un refus demande un motif ; l'administrateur peut supprimer un dépôt et bloquer un compte.
+- **Tableau de bord** (`/admin.html`, réservé à `ADMIN_EMAIL`) : cours, épreuves, dépôts, comptes, statistiques.
+
+### Limites et prérequis de déploiement
+
+- PBKDF2 à 100 000 itérations dépasse la limite de 10 ms de CPU du plan gratuit : il faut le plan Workers Paid, ou réduire `PBKDF2_ITERATIONS`.
+- Migrations à appliquer dans l’ordre : `0003_cours_admin.sql`, puis `0004_securite_banque.sql`.
+- Bucket R2 `epreuves-fichiers` à créer avant le déploiement.
+- Non traité : vérification de l’adresse e-mail, protection anti-robot (Turnstile), limitation par adresse IP (les écoles partagent souvent une même adresse).

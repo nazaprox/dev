@@ -99,3 +99,11 @@ button.secondary { background: transparent; color: var(--ink); border: 1px solid
 .timer { font-family: 'Manrope', sans-serif; font-weight: 800; font-size: 1.2rem; }
 .local-note { color: var(--muted); font-size: 0.9rem; }
 .footer { text-align: center; color: var(--muted); font-size: 0.9rem; padding: 2rem 1rem 3rem; border-top: 1px solid var(--line); }
+
+/* Téléphone : l'en-tête passe sur deux lignes au lieu de déborder. */
+@media (max-width: 600px) {
+  .topbar { flex-wrap: wrap; row-gap: 0.5rem; }
+  .nav-links { order: 3; width: 100%; gap: 0.9rem; font-size: 0.88rem; flex-wrap: wrap; }
+  #session { margin-left: auto; font-size: 0.9rem; display: flex; align-items: center; gap: 0.4rem; max-width: 100%; overflow-wrap: anywhere; }
+  .section-wrap { padding-top: 2.2rem; }
+}
