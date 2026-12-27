@@ -40,6 +40,15 @@ async function loadCours() {
     const title = text(document.createElement('strong'), c.titre)
     const info = text(document.createElement('span'), ` · ${c.niveau} · ${c.matiere}${c.chapitre ? ` · ch. ${c.chapitre}` : ''} · ${c.has_pdf ? 'PDF joint' : 'sans PDF'} · ${c.publie ? 'publié' : 'brouillon'}`)
     info.className = 'muted'
+    const edit = text(document.createElement('button'), 'Modifier')
+    edit.className = 'button secondary'
+    edit.type = 'button'
+    edit.onclick = () => {
+      const titre = prompt('Titre du cours :', c.titre)
+      if (!titre) return
+      const ordre = prompt('Ordre dans le chapitre :', String(c.ordre ?? 0))
+      run(() => adminFetch(`/admin/cours/${c.id}`, { method: 'PATCH', body: { titre, ordre: Number(ordre) || 0 } }))
+    }
     const toggle = text(document.createElement('button'), c.publie ? 'Dépublier' : 'Publier')
     toggle.className = 'button button-outline'
     toggle.type = 'button'
@@ -58,7 +67,7 @@ async function loadCours() {
     del.onclick = async () => {
       if (confirm(`Supprimer « ${c.titre} » et son PDF ?`)) await run(() => adminFetch(`/admin/cours/${c.id}`, { method: 'DELETE' }))
     }
-    row.append(title, info, toggle, upload, del)
+    row.append(title, info, edit, toggle, upload, del)
     list.append(row)
   }
 }
@@ -77,7 +86,13 @@ async function loadEpreuves() {
     toggle.className = 'button button-outline'
     toggle.type = 'button'
     toggle.onclick = async () => { await run(() => adminFetch(`/admin/epreuves/${e.slug}`, { method: 'PATCH', body: { publiee: !e.publiee } })); }
-    row.append(info, toggle)
+    const del = text(document.createElement('button'), 'Supprimer')
+    del.className = 'button secondary'
+    del.type = 'button'
+    del.onclick = () => {
+      if (confirm(`Supprimer « ${e.titre} » ? (impossible si des élèves l'ont déjà soumise)`)) run(() => adminFetch(`/admin/epreuves/${e.slug}`, { method: 'DELETE' }))
+    }
+    row.append(info, toggle, del)
     list.append(row)
   }
 }

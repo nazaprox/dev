@@ -194,6 +194,21 @@ export async function adminSetEpreuvePublished(slug, request, env) {
   return json({ ok: true })
 }
 
+// Suppression d'une épreuve. Refusée si des élèves l'ont déjà soumise : on la masque alors plutôt que de perdre les résultats.
+export async function adminDeleteEpreuve(slug, env) {
+  const exists = await env.DB.prepare('SELECT slug FROM epreuves WHERE slug = ?').bind(slug).first()
+  if (!exists) return json({ error: 'Épreuve introuvable.' }, 404)
+  const soumissions = await env.DB.prepare('SELECT COUNT(*) AS n FROM resultats WHERE epreuve_slug = ?').bind(slug).first()
+  if ((soumissions?.n ?? 0) > 0) {
+    return json({ errors: ['Des élèves ont déjà soumis cette épreuve : masque-la plutôt que de la supprimer.'] }, 409)
+  }
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM questions WHERE epreuve_slug = ?').bind(slug),
+    env.DB.prepare('DELETE FROM epreuves WHERE slug = ?').bind(slug),
+  ])
+  return json({ ok: true })
+}
+
 export async function adminStats(env) {
   const row = await env.DB.prepare(
     `SELECT
@@ -223,6 +238,7 @@ export async function adminRoute(request, env, pathname) {
     if (!slug && method === 'GET') return adminListEpreuves(env)
     if (!slug && method === 'POST') return adminCreateEpreuve(request, env)
     if (slug && method === 'PATCH') return adminSetEpreuvePublished(slug, request, env)
+    if (slug && method === 'DELETE') return adminDeleteEpreuve(slug, env)
   }
   if (pathname === '/api/admin/stats' && method === 'GET') return adminStats(env)
   return json({ error: 'Route inconnue.' }, 404)

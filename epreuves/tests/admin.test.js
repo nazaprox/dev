@@ -62,3 +62,40 @@ describe('validation des épreuves', () => {
     expect(validEpreuve({ ...base, duree_min: 1000 }).errors.join(' ')).toMatch(/Durée/)
   })
 })
+
+describe('suppression d’épreuve (garde)', () => {
+  function fakeEnv(soumissions) {
+    const calls = []
+    const db = {
+      prepare(sql) {
+        const stmt = {
+          bind: (...args) => ({
+            first: async () => {
+              if (sql.startsWith('SELECT slug FROM epreuves')) return { slug: args[0] }
+              if (sql.includes('FROM resultats')) return { n: soumissions }
+              return null
+            },
+            run: async () => { calls.push(sql); return {} },
+          }),
+        }
+        return stmt
+      },
+      batch: async (stmts) => { calls.push('batch'); return stmts },
+    }
+    return { env: { DB: db }, calls }
+  }
+  it('refuse la suppression si des élèves ont déjà soumis', async () => {
+    const { adminDeleteEpreuve } = await import('../admin.js')
+    const { env, calls } = fakeEnv(3)
+    const res = await adminDeleteEpreuve('maths-1', env)
+    expect(res.status).toBe(409)
+    expect(calls).toEqual([])
+  })
+  it('supprime une épreuve sans soumission', async () => {
+    const { adminDeleteEpreuve } = await import('../admin.js')
+    const { env, calls } = fakeEnv(0)
+    const res = await adminDeleteEpreuve('maths-1', env)
+    expect(res.status).toBe(200)
+    expect(calls).toEqual(['batch'])
+  })
+})
