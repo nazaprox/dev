@@ -1,19 +1,21 @@
 import { api, currentUser } from './app.js'
+import { renderProgressive, showSkeleton } from './progressive.js'
 
 const $ = (id) => document.getElementById(id)
 const statutLabel = { en_attente: 'En attente de validation', approuve: 'Publiée', refuse: 'Refusée' }
 
 async function loadListe() {
-  const { depots } = await api('/banque/depots?niveau=seconde&matiere=mathematiques')
   const liste = $('liste')
-  liste.innerHTML = ''
+  showSkeleton(liste)
+  const { depots } = await api('/banque/depots?niveau=seconde&matiere=mathematiques')
   $('status').textContent = depots.length ? '' : 'Aucune épreuve publiée pour le moment.'
-  for (const d of depots) {
+  renderProgressive(liste, depots, renderDepot)
+}
+
+function renderDepot(d) {
     const a = document.createElement('a')
     a.className = 'exam-card'
-    a.href = `/api/banque/depots/${encodeURIComponent(d.id)}/fichier`
-    a.target = '_blank'
-    a.rel = 'noopener'
+    a.href = `/depot.html?id=${encodeURIComponent(d.id)}`
     const tag = document.createElement('span')
     tag.className = 'tag'
     tag.textContent = `Seconde${d.annee ? ` · ${d.annee}` : ''}`
@@ -22,8 +24,7 @@ async function loadListe() {
     const p = document.createElement('p')
     p.textContent = `Partagée par ${d.auteur_nom}`
     a.append(tag, h, p)
-    liste.append(a)
-  }
+    return a
 }
 
 async function loadMes(user) {

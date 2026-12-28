@@ -136,3 +136,14 @@ export async function adminBloquerCompte(id, request, env, moi) {
   if (body?.bloque) await env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(id).run()
   return json({ ok: true })
 }
+
+// Détail d'une épreuve de la banque : visible si elle est validée, ou par son auteur et l'administrateur.
+export async function detailDepot(id, user, env) {
+  const row = await env.DB.prepare(
+    'SELECT id, titre, niveau, matiere, annee, auteur_nom, statut, auteur_id FROM depots WHERE id = ?',
+  ).bind(id).first()
+  const autorise = row && (row.statut === 'approuve' || (user && (user.id === row.auteur_id || isAdmin(user))))
+  if (!autorise) return json({ error: 'Épreuve introuvable.' }, 404)
+  const { auteur_id, ...depot } = row
+  return json({ depot })
+}

@@ -1,52 +1,49 @@
 import { api } from './app.js'
+import { renderProgressive, showSkeleton } from './progressive.js'
 
 const $ = (id) => document.getElementById(id)
-const params = new URL(location.href).searchParams
-const id = params.get('id')
+const id = new URL(location.href).searchParams.get('id')
 
 async function showList() {
-  $('titre').textContent = 'Cours disponibles'
-  const { cours } = await api('/cours?niveau=seconde&matiere=mathematiques')
+  $('titre').textContent = 'Cours'
   $('liste').hidden = false
+  showSkeleton($('liste'))
+  const { cours } = await api('/cours?niveau=seconde&matiere=mathematiques')
   $('status').textContent = cours.length ? '' : 'Aucun cours publié pour le moment.'
-  $('liste').innerHTML = ''
-  let chapter = null
-  for (const c of cours) {
-    if (c.chapitre !== chapter) {
-      chapter = c.chapitre
-      const h = document.createElement('h3')
-      h.textContent = chapter ? `Chapitre ${chapter}` : 'Autres cours'
-      h.style.margin = '0.8rem 0 0.2rem'
-      $('liste').append(h)
-    }
-    const a = document.createElement('a')
-    a.className = 'exam-card'
-    a.href = `/cours.html?id=${encodeURIComponent(c.id)}`
-    a.textContent = c.titre
-    a.style.display = 'block'
-    a.style.margin = '0.4rem 0'
-    $('liste').append(a)
+  renderProgressive($('liste'), cours, renderCours)
+}
+
+function renderCours(c) {
+  const a = document.createElement('a')
+  a.className = 'exam-card'
+  a.href = `/cours.html?id=${encodeURIComponent(c.id)}`
+  const tag = document.createElement('span')
+  tag.className = 'tag'
+  tag.textContent = c.chapitre ? `Chapitre ${c.chapitre}` : 'Cours'
+  const h = document.createElement('h3')
+  h.textContent = c.titre
+  a.append(tag, h)
+  return a
+}
+
+async function showCours() {
+  const { cours } = await api(`/cours/${encodeURIComponent(id)}`)
+  $('titre').textContent = cours.titre
+  document.title = `${cours.titre} · Cours de Seconde · Pixam`
+  $('status').textContent = `Seconde · mathématiques${cours.chapitre ? ` · chapitre ${cours.chapitre}` : ''}`
+  $('viewer').hidden = false
+  const url = `/api/cours/${encodeURIComponent(id)}/fichier`
+  $('download').href = url
+  // Le PDF ne se charge qu'à la demande : la page s'affiche tout de suite.
+  $('show').onclick = () => {
+    $('pdf').src = url
+    $('pdf').hidden = false
+    $('show').hidden = true
   }
 }
 
-function showCours(cours) {
-  $('titre').textContent = cours.titre
-  $('viewer').hidden = false
-  $('pdf').src = `/api/cours/${encodeURIComponent(cours.id)}/fichier`
-  $('download').href = `/api/cours/${encodeURIComponent(cours.id)}/fichier`
-}
-
 if (id) {
-  showCours({ id, titre: 'Cours' })
-  api('/cours?niveau=seconde&matiere=mathematiques')
-    .then(({ cours }) => {
-      const found = cours.find((c) => c.id === id)
-      if (found) $('titre').textContent = found.titre
-      else $('status').textContent = 'Ce cours n’est pas publié ou n’existe plus.'
-    })
-    .catch(() => {})
+  showCours().catch((e) => { $('status').textContent = e.message || 'Cours introuvable.' })
 } else {
-  showList().catch((e) => {
-    $('status').textContent = e.message
-  })
+  showList().catch((e) => { $('status').textContent = e.message })
 }

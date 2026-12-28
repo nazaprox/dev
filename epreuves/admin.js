@@ -243,3 +243,12 @@ export async function adminRoute(request, env, pathname) {
   if (pathname === '/api/admin/stats' && method === 'GET') return adminStats(env)
   return json({ error: 'Route inconnue.' }, 404)
 }
+
+// Détail d'un cours : visible s'il est publié, ou pour l'administrateur.
+export async function detailCours(id, user, env) {
+  const row = await env.DB.prepare(
+    'SELECT id, titre, niveau, matiere, chapitre, ordre, publie, fichier_cle IS NOT NULL AS has_pdf FROM cours WHERE id = ?',
+  ).bind(id).first()
+  if (!row || (!row.publie && !isAdmin(user))) return json({ error: 'Cours introuvable.' }, 404)
+  return json({ cours: row })
+}

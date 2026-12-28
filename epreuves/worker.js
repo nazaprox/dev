@@ -1,7 +1,7 @@
 import { ExamSession } from './session.js'
-import { adminRoute, downloadCours, isAdmin, listCours } from './admin.js'
+import { adminRoute, detailCours, downloadCours, isAdmin, listCours } from './admin.js'
 import { hashPassword, verifyPassword, tentativeBloquee, enregistrerEchec, effacerEchecs, origineAutorisee, EN_TETES_API, PBKDF2_ITERATIONS_DEFAULT } from './security.js'
-import { adminBloquerCompte, adminListComptes, adminListDepots, adminModererDepot, adminSupprimerDepot, deposer, listDepots, monsDepots, supprimerMonDepot, telechargerDepot } from './banque.js'
+import { adminBloquerCompte, adminListComptes, adminListDepots, adminModererDepot, adminSupprimerDepot, deposer, detailDepot, listDepots, monsDepots, supprimerMonDepot, telechargerDepot } from './banque.js'
 
 const iterations = (env) => Number(env.PBKDF2_ITERATIONS) || PBKDF2_ITERATIONS_DEFAULT
 
@@ -255,11 +255,14 @@ async function route(request, env) {
     return user ? monsDepots(user, env) : json({ error: 'Connecte-toi.' }, 401)
   }
   const depot = pathname.match(/^\/api\/banque\/depots\/([a-z0-9-]+)(\/fichier)?$/)
+  if (depot && method === 'GET' && !depot[2]) return detailDepot(depot[1], await currentUser(env, request), env)
   if (depot && method === 'GET' && depot[2]) return telechargerDepot(depot[1], await currentUser(env, request), env)
   if (depot && method === 'DELETE' && !depot[2]) {
     const user = await currentUser(env, request)
     return user ? supprimerMonDepot(depot[1], user, env) : json({ error: 'Connecte-toi.' }, 401)
   }
+  const coursDetail = pathname.match(/^\/api\/cours\/([a-z0-9-]+)$/)
+  if (coursDetail && method === 'GET') return detailCours(coursDetail[1], await currentUser(env, request), env)
   const fichier = pathname.match(/^\/api\/cours\/([a-z0-9-]+)\/fichier$/)
   if (fichier && method === 'GET') return downloadCours(fichier[1], await currentUser(env, request), env)
   if (pathname.startsWith('/api/admin/')) {

@@ -1,3 +1,4 @@
+import { renderProgressive, showSkeleton } from './progressive.js'
 import { api, currentUser, logout } from './app.js'
 
 const auth = document.getElementById('auth')
@@ -31,11 +32,11 @@ form.onsubmit = async (event) => {
 }
 
 async function renderList() {
-  const { epreuves } = await api('/epreuves?niveau=seconde&matiere=mathematiques')
   const list = document.getElementById('list')
+  showSkeleton(list)
+  const { epreuves } = await api('/epreuves?niveau=seconde&matiere=mathematiques')
   document.getElementById('loading').remove()
-  list.innerHTML = ''
-  for (const e of epreuves) {
+  renderProgressive(list, epreuves, (e) => {
     const card = document.createElement('a')
     card.className = 'exam-card'
     card.href = `/epreuve.html?slug=${encodeURIComponent(e.slug)}`
@@ -47,8 +48,8 @@ async function renderList() {
     const meta = document.createElement('p')
     meta.textContent = `${e.duree_min} minutes · chronométré`
     card.append(tag, title, meta)
-    list.append(card)
-  }
+    return card
+  })
 }
 
 const user = await currentUser()
