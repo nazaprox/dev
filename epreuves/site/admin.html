@@ -73,12 +73,30 @@
       <section class="card" id="tab-epreuves" hidden>
         <h2>Épreuves</h2>
         <div id="liste-epreuves"></div>
-        <h3>Nouvelle épreuve (JSON)</h3>
-        <p class="muted">Format : slug, titre, duree_min, niveau, matiere, annee, publiee, et la liste questions (id, enonce, type qcm ou court, choix, solution, points).</p>
-        <textarea class="text-input" id="epreuve-json" rows="12" style="font-family:monospace"></textarea>
-        <button class="button button-dark" id="save-epreuve" type="button">Créer l’épreuve</button>
-        <p class="error" id="epreuve-error" role="alert"></p>
+        <h3>Créer une épreuve</h3>
+        <form id="form-epreuve" class="card" novalidate>
+          <div class="row">
+            <label style="flex:2">Titre <input class="text-input" name="titre" required minlength="3" maxlength="120" placeholder="Devoir de rentrée"></label>
+            <label style="flex:1">Durée (min) <input class="text-input" name="duree_min" type="number" min="5" max="240" value="30" required></label>
+          </div>
+          <div class="row">
+            <label style="flex:1">Niveau <select class="text-input" name="niveau"><option value="seconde">Seconde</option><option value="premiere">Première</option><option value="terminale">Terminale</option></select></label>
+            <label style="flex:1">Matière <select class="text-input" name="matiere"><option value="mathematiques">Mathématiques</option><option value="physique-chimie">Physique-chimie</option><option value="svt">SVT</option><option value="francais">Français</option><option value="anglais">Anglais</option><option value="histoire-geo">Histoire-géo</option></select></label>
+            <label style="flex:1">Année <input class="text-input" name="annee" type="number" min="2000" max="2100" value="2026"></label>
+          </div>
+          <label class="row"><input type="checkbox" name="publiee"> Publier tout de suite</label>
+          <h4>Questions</h4>
+          <div id="questions-builder"></div>
+          <div class="row">
+            <button type="button" class="button button-outline" id="add-qcm">+ QCM</button>
+            <button type="button" class="button button-outline" id="add-court">+ Réponse courte</button>
+            <button type="button" class="button button-outline" id="add-vrai-faux">+ Vrai ou faux</button>
+          </div>
+          <button class="button button-dark" type="submit">Créer l’épreuve</button>
+          <p class="error" id="epreuve-error" role="alert"></p>
+        </form>
       </section>
+
       <section class="card" id="tab-depots" hidden>
         <h2>Dépôts de la communauté</h2>
         <p class="muted">Valide, refuse avec un motif, ou supprime une épreuve. Une épreuve n’apparaît dans la banque qu’après validation.</p>

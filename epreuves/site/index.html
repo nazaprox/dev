@@ -60,6 +60,10 @@
     <section class="section-wrap" id="epreuves">
       <div class="section-heading"><div><p class="eyebrow">ÉPREUVES DISPONIBLES</p><h2>Choisis une épreuve.</h2></div></div>
       <p class="muted" id="loading">Chargement…</p>
+      <div class="row" style="margin:0.5rem 0 1rem">
+        <label style="flex:1">Niveau <select id="filtre-niveau" class="text-input"><option value="seconde">Seconde</option><option value="premiere">Première</option><option value="terminale">Terminale</option></select></label>
+        <label style="flex:1">Matière <select id="filtre-matiere" class="text-input"><option value="mathematiques">Mathématiques</option><option value="physique-chimie">Physique-chimie</option><option value="svt">SVT</option><option value="francais">Français</option><option value="anglais">Anglais</option><option value="histoire-geo">Histoire-géo</option></select></label>
+      </div>
       <div class="exam-grid" id="list"></div>
     </section>
   </main>

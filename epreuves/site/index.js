@@ -34,7 +34,9 @@ form.onsubmit = async (event) => {
 async function renderList() {
   const list = document.getElementById('list')
   showSkeleton(list)
-  const { epreuves } = await api('/epreuves?niveau=seconde&matiere=mathematiques')
+  const niveau = document.getElementById('filtre-niveau')?.value ?? 'seconde'
+  const matiere = document.getElementById('filtre-matiere')?.value ?? 'mathematiques'
+  const { epreuves } = await api(`/epreuves?niveau=${encodeURIComponent(niveau)}&matiere=${encodeURIComponent(matiere)}`)
   document.getElementById('loading').remove()
   renderProgressive(list, epreuves, (e) => {
     const card = document.createElement('a')
@@ -51,6 +53,9 @@ async function renderList() {
     return card
   })
 }
+
+document.getElementById('filtre-niveau')?.addEventListener('change', () => { document.getElementById('list').innerHTML = ''; renderList() })
+document.getElementById('filtre-matiere')?.addEventListener('change', () => { document.getElementById('list').innerHTML = ''; renderList() })
 
 const user = await currentUser()
 if (user) {

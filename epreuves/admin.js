@@ -36,21 +36,36 @@ export async function validPdf(file) {
   return null
 }
 
+export const NIVEAUX = ['seconde', 'premiere', 'terminale']
+export const MATIERES = ['mathematiques', 'physique-chimie', 'svt', 'francais', 'anglais', 'histoire-geo']
+export const TYPES_QUESTION = ['qcm', 'court', 'vrai_faux']
+
+// Questions « vrai ou faux » : stockées comme un QCM à deux choix.
+function normaliserQuestion(q) {
+  if (q?.type !== 'vrai_faux') return q
+  const reponse = String(q.solution).toLowerCase()
+  const solution = ['vrai', '0', 'true'].includes(reponse) ? '0' : ['faux', '1', 'false'].includes(reponse) ? '1' : null
+  return { ...q, type: 'qcm', choix: ['Vrai', 'Faux'], solution }
+}
+
 export function validEpreuve(input = {}) {
   const errors = []
+  if (input.niveau && !NIVEAUX.includes(input.niveau)) errors.push('Niveau inconnu.')
+  if (input.matiere && !MATIERES.includes(input.matiere)) errors.push('Matière inconnue.')
   const slug = String(input.slug ?? '').trim()
   const titre = String(input.titre ?? '').trim()
   const duree = Number(input.duree_min)
   if (!SLUG.test(slug)) errors.push('Identifiant de l’épreuve invalide.')
   if (titre.length < 3) errors.push('Titre trop court.')
   if (!Number.isInteger(duree) || duree < 5 || duree > 240) errors.push('Durée entre 5 et 240 minutes.')
-  const questions = Array.isArray(input.questions) ? input.questions : []
+  const questions = (Array.isArray(input.questions) ? input.questions : []).map(normaliserQuestion)
   if (questions.length === 0) errors.push('Ajoute au moins une question.')
   questions.forEach((q, i) => {
     const n = i + 1
     if (!SLUG.test(String(q.id ?? ''))) errors.push(`Question ${n} : identifiant invalide.`)
     if (String(q.enonce ?? '').trim().length < 5) errors.push(`Question ${n} : énoncé trop court.`)
-    if (q.type !== 'qcm' && q.type !== 'court') errors.push(`Question ${n} : type inconnu.`)
+    if (!['qcm', 'court'].includes(q.type)) errors.push(`Question ${n} : type inconnu.`)
+    if (q.type === 'qcm' && q.solution === null) errors.push(`Question ${n} : réponse « vrai » ou « faux » attendue.`)
     if (q.type === 'qcm' && (!Array.isArray(q.choix) || q.choix.length < 2)) errors.push(`Question ${n} : au moins deux choix.`)
     if (q.type === 'qcm' && !(Number(q.solution) >= 0 && Number(q.solution) < (q.choix?.length ?? 0))) errors.push(`Question ${n} : solution hors des choix.`)
     if (!(Number(q.points) >= 1 && Number(q.points) <= 10)) errors.push(`Question ${n} : points entre 1 et 10.`)

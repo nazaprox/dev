@@ -52,7 +52,9 @@ async function loadCours() {
     const toggle = text(document.createElement('button'), c.publie ? 'Dépublier' : 'Publier')
     toggle.className = 'button button-outline'
     toggle.type = 'button'
-    toggle.onclick = async () => { await run(() => adminFetch(`/admin/cours/${c.id}`, { method: 'PATCH', body: { publie: !c.publie } })); }
+    toggle.disabled = !c.has_pdf && !c.publie
+    toggle.title = toggle.disabled ? 'Ajoute d’abord le PDF du cours' : ''
+    toggle.onclick = () => run(() => adminFetch(`/admin/cours/${c.id}`, { method: 'PATCH', body: { publie: !c.publie } }), c.publie ? 'Cours dépublié.' : 'Cours publié.')
     const upload = document.createElement('input')
     upload.type = 'file'
     upload.accept = 'application/pdf'
@@ -85,7 +87,7 @@ async function loadEpreuves() {
     const toggle = text(document.createElement('button'), e.publiee ? 'Masquer' : 'Publier')
     toggle.className = 'button button-outline'
     toggle.type = 'button'
-    toggle.onclick = async () => { await run(() => adminFetch(`/admin/epreuves/${e.slug}`, { method: 'PATCH', body: { publiee: !e.publiee } })); }
+    toggle.onclick = () => run(() => adminFetch(`/admin/epreuves/${e.slug}`, { method: 'PATCH', body: { publiee: !e.publiee } }), e.publiee ? 'Épreuve masquée.' : 'Épreuve publiée.')
     const del = text(document.createElement('button'), 'Supprimer')
     del.className = 'button secondary'
     del.type = 'button'
@@ -116,19 +118,19 @@ async function loadDepots() {
     const valider = text(document.createElement('button'), 'Valider')
     valider.className = 'button button-outline'
     valider.type = 'button'
-    valider.onclick = () => run(() => adminFetch(`/admin/depots/${d.id}`, { method: 'PATCH', body: { statut: 'approuve' } }))
+    valider.onclick = () => run(() => adminFetch(`/admin/depots/${d.id}`, { method: 'PATCH', body: { statut: 'approuve' } }), 'Épreuve publiée dans la banque.')
     const refuser = text(document.createElement('button'), 'Refuser')
     refuser.className = 'button secondary'
     refuser.type = 'button'
     refuser.onclick = () => {
       const motif = prompt('Motif du refus (visible par l’élève) :')
-      if (motif) run(() => adminFetch(`/admin/depots/${d.id}`, { method: 'PATCH', body: { statut: 'refuse', motif } }))
+      if (motif) run(() => adminFetch(`/admin/depots/${d.id}`, { method: 'PATCH', body: { statut: 'refuse', motif } }), 'Dépôt refusé.')
     }
     const supprimer = text(document.createElement('button'), 'Supprimer')
     supprimer.className = 'button secondary'
     supprimer.type = 'button'
     supprimer.onclick = () => {
-      if (confirm(`Supprimer définitivement « ${d.titre} » et son PDF ?`)) run(() => adminFetch(`/admin/depots/${d.id}`, { method: 'DELETE' }))
+      if (confirm(`Supprimer définitivement « ${d.titre} » et son PDF ?`)) run(() => adminFetch(`/admin/depots/${d.id}`, { method: 'DELETE' }), 'Dépôt supprimé.')
     }
     row.append(info, voir, valider, refuser, supprimer)
     box.append(row)
@@ -150,19 +152,35 @@ async function loadComptes() {
       const btn = text(document.createElement('button'), c.bloque ? 'Débloquer' : 'Bloquer')
       btn.className = 'button button-outline'
       btn.type = 'button'
-      btn.onclick = () => run(() => adminFetch(`/admin/comptes/${c.id}`, { method: 'PATCH', body: { bloque: !c.bloque } }))
+      btn.onclick = () => run(() => adminFetch(`/admin/comptes/${c.id}`, { method: 'PATCH', body: { bloque: !c.bloque } }), c.bloque ? 'Compte débloqué.' : 'Compte bloqué.')
       row.append(btn)
     }
     box.append(row)
   }
 }
 
-async function run(action) {
+function notify(texte, ok = true) {
+  let zone = document.getElementById('notice')
+  if (!zone) {
+    zone = document.createElement('div')
+    zone.id = 'notice'
+    zone.setAttribute('role', 'status')
+    zone.className = 'admin-notice'
+    document.body.append(zone)
+  }
+  zone.classList.toggle('error', !ok)
+  zone.textContent = texte
+  clearTimeout(zone._t)
+  zone._t = setTimeout(() => zone.remove(), 3500)
+}
+
+async function run(action, succes) {
   try {
     await action()
     await Promise.all([loadStats(), loadCours(), loadEpreuves(), loadDepots(), loadComptes()])
+    if (succes) notify(succes, true)
   } catch (e) {
-    alert(e.message)
+    notify(e.message || 'Une erreur est survenue.', false)
   }
 }
 
@@ -185,15 +203,97 @@ $('form-cours').onsubmit = async (event) => {
   }
 }
 
-$('save-epreuve').onclick = async () => {
+// Constructeur d'épreuves : QCM, réponse courte, vrai ou faux.
+const builder = $('questions-builder')
+let compteur = 0
+
+function ajouterQuestion(type) {
+  const id = ++compteur
+  const bloc = document.createElement('fieldset')
+  bloc.className = 'card'
+  bloc.dataset.type = type
+  bloc.style.margin = '0.6rem 0'
+  const legende = document.createElement('legend')
+  legende.textContent = { qcm: 'QCM', court: 'Réponse courte', vrai_faux: 'Vrai ou faux' }[type]
+  const enonce = Object.assign(document.createElement('textarea'), { className: 'text-input', rows: 2, placeholder: 'Énoncé de la question', required: true })
+  enonce.name = `enonce-${id}`
+  enonce.setAttribute('aria-label', 'Énoncé')
+  const points = Object.assign(document.createElement('input'), { className: 'text-input', type: 'number', min: 1, max: 10, value: 2 })
+  points.name = `points-${id}`
+  points.setAttribute('aria-label', 'Points')
+  bloc.append(legende, enonce, Object.assign(document.createElement('label'), { textContent: 'Points ' }), points)
+  if (type === 'qcm') {
+    const choix = []
+    const liste = document.createElement('div')
+    for (let k = 0; k < 4; k++) {
+      const ligne = document.createElement('div')
+      ligne.className = 'row'
+      const radio = Object.assign(document.createElement('input'), { type: 'radio', name: `bonne-${id}`, value: k, checked: k === 0 })
+      const texte = Object.assign(document.createElement('input'), { className: 'text-input', placeholder: `Choix ${k + 1}` })
+      texte.setAttribute('aria-label', `Choix ${k + 1}`)
+      choix.push(texte)
+      ligne.append(radio, texte)
+      liste.append(ligne)
+    }
+    bloc.dataset.choix = id
+    bloc._choix = choix
+    bloc.append(liste, Object.assign(document.createElement('small'), { className: 'muted', textContent: 'Coche la bonne réponse. Les choix vides sont ignorés.' }))
+  }
+  if (type === 'court') {
+    const rep = Object.assign(document.createElement('input'), { className: 'text-input', placeholder: 'Réponse attendue (ex. 5 ou 5/6)' })
+    rep.name = `solution-${id}`
+    bloc.append(rep)
+  }
+  if (type === 'vrai_faux') {
+    const sel = Object.assign(document.createElement('select'), { className: 'text-input' })
+    sel.name = `solution-${id}`
+    sel.append(new Option('Vrai', 'vrai'), new Option('Faux', 'faux'))
+    bloc.append(sel)
+  }
+  const retirer = Object.assign(document.createElement('button'), { type: 'button', className: 'button secondary', textContent: 'Retirer' })
+  retirer.onclick = () => bloc.remove()
+  bloc.append(retirer)
+  builder.append(bloc)
+}
+
+$('add-qcm').onclick = () => ajouterQuestion('qcm')
+$('add-court').onclick = () => ajouterQuestion('court')
+$('add-vrai-faux').onclick = () => ajouterQuestion('vrai_faux')
+
+function lireEpreuve(form) {
+  const f = new FormData(form)
+  const titre = String(f.get('titre') ?? '').trim()
+  const slug = titre.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) + '-' + Date.now().toString(36).slice(-4)
+  const questions = [...builder.children].map((bloc, i) => {
+    const id = bloc.querySelector('textarea')?.name.split('-')[1]
+    const enonceTxt = bloc.querySelector('textarea').value.trim()
+    const pts = Number(bloc.querySelector('input[type=number]').value)
+    if (bloc.dataset.type === 'qcm') {
+      const choix = [...bloc.querySelectorAll('input[type=text], input.text-input:not([type=number])')].map((i2) => i2.value.trim()).filter(Boolean)
+      const bonneIndex = [...bloc.querySelectorAll('input[type=radio]')].findIndex((r) => r.checked)
+      const bonneTexte = bloc.querySelectorAll('input[type=radio]')[bonneIndex]?.nextElementSibling?.value?.trim()
+      return { id: `q${i + 1}-${slug}`.slice(0, 40), enonce: enonceTxt, type: 'qcm', choix, solution: String(choix.indexOf(bonneTexte)), points: pts }
+    }
+    const solution = bloc.querySelector(`[name="solution-${id}"]`)?.value ?? ''
+    return { id: `q${i + 1}-${slug}`.slice(0, 40), enonce: enonceTxt, type: bloc.dataset.type === 'vrai_faux' ? 'vrai_faux' : 'court', solution, points: pts }
+  })
+  return { slug, titre, duree_min: Number(f.get('duree_min')), niveau: f.get('niveau'), matiere: f.get('matiere'), annee: Number(f.get('annee')) || null, publiee: f.get('publiee') === 'on', questions }
+}
+
+$('form-epreuve').onsubmit = async (event) => {
+  event.preventDefault()
   $('epreuve-error').textContent = ''
+  if (!builder.children.length) {
+    $('epreuve-error').textContent = 'Ajoute au moins une question.'
+    return
+  }
   try {
-    const body = JSON.parse($('epreuve-json').value)
-    await adminFetch('/admin/epreuves', { method: 'POST', body })
-    $('epreuve-json').value = ''
-    await run(async () => {})
+    await adminFetch('/admin/epreuves', { method: 'POST', body: lireEpreuve(event.target) })
+    event.target.reset()
+    builder.innerHTML = ''
+    await run(async () => {}, 'Épreuve créée.')
   } catch (e) {
-    $('epreuve-error').textContent = e instanceof SyntaxError ? 'JSON invalide.' : e.message
+    $('epreuve-error').textContent = e.message
   }
 }
 
