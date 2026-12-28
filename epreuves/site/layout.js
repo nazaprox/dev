@@ -1,9 +1,5 @@
-// Affiche le lien d'administration uniquement pour un compte administrateur.
-import { currentUser } from './app.js'
+// Bouton « Espace admin » visible par tous les visiteurs, sur chaque page du site.
+import { ouvrirEspaceAdmin } from './admin-gate.js'
 
-const link = document.getElementById('nav-admin')
-if (link) {
-  currentUser().then((user) => {
-    if (user?.role === 'admin') link.hidden = false
-  })
-}
+const bouton = document.getElementById('btn-admin')
+if (bouton) bouton.addEventListener('click', () => ouvrirEspaceAdmin())

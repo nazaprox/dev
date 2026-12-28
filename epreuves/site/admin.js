@@ -198,9 +198,12 @@ $('save-epreuve').onclick = async () => {
 }
 
 const user = await currentUser()
-if (user?.role === 'admin') {
+if (user?.role === 'admin' && user.gateOk) {
   $('panel').hidden = false
   await run(async () => {})
 } else {
   $('denied').hidden = false
+  $('denied').innerHTML = user?.role === 'admin' ? 'Entre ton code d’accès pour ouvrir le tableau de bord. <button type="button" class="button button-dark" id="ouvrir-code">Entrer le code</button>' : 'Accès réservé à l’administrateur. <a href="/">Retour au site</a>'
+  const ouvrir = document.getElementById('ouvrir-code')
+  if (ouvrir) { const { ouvrirEspaceAdmin } = await import('./admin-gate.js'); ouvrir.onclick = () => ouvrirEspaceAdmin() }
 }

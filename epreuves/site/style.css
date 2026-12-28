@@ -114,3 +114,11 @@ button.secondary { background: transparent; color: var(--ink); border: 1px solid
 .skeleton { min-height: 96px; background: linear-gradient(90deg, #ece8dd 25%, #f6f3ea 50%, #ece8dd 75%); background-size: 200% 100%; animation: pulse 1.2s ease-in-out infinite; border-color: transparent; pointer-events: none; }
 @keyframes pulse { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }
+
+/* Bouton d'accès à l'espace administrateur (discret, visible par tous). */
+.nav-admin-button { font: inherit; font-size: 0.9rem; padding: 0.35rem 0.8rem; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; }
+.nav-admin-button:hover { color: var(--ink); border-color: var(--ink); }
+
+/* Fenêtre modale (code d'accès). */
+.modal-backdrop { position: fixed; inset: 0; background: rgba(21, 23, 26, 0.45); display: flex; align-items: center; justify-content: center; padding: 1rem; z-index: 20; }
+.modal { width: min(420px, 100%); }

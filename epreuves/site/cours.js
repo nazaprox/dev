@@ -1,5 +1,6 @@
 import { api } from './app.js'
 import { renderProgressive, showSkeleton } from './progressive.js'
+import { setPageMeta } from './seo.js'
 
 const $ = (id) => document.getElementById(id)
 const id = new URL(location.href).searchParams.get('id')
@@ -29,7 +30,7 @@ function renderCours(c) {
 async function showCours() {
   const { cours } = await api(`/cours/${encodeURIComponent(id)}`)
   $('titre').textContent = cours.titre
-  document.title = `${cours.titre} · Cours de Seconde · Pixam`
+  setPageMeta({ title: `${cours.titre} · Cours de mathématiques Seconde · Pixam`, description: `Cours de mathématiques de Seconde : ${cours.titre}. Lecture du PDF directement dans le navigateur.`, path: `/cours.html?id=${encodeURIComponent(id)}` })
   $('status').textContent = `Seconde · mathématiques${cours.chapitre ? ` · chapitre ${cours.chapitre}` : ''}`
   $('viewer').hidden = false
   const url = `/api/cours/${encodeURIComponent(id)}/fichier`

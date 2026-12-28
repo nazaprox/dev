@@ -1,6 +1,8 @@
 import { ExamSession } from './session.js'
 import { adminRoute, detailCours, downloadCours, isAdmin, listCours } from './admin.js'
 import { hashPassword, verifyPassword, tentativeBloquee, enregistrerEchec, effacerEchecs, origineAutorisee, EN_TETES_API, PBKDF2_ITERATIONS_DEFAULT } from './security.js'
+import { sitemapXml } from './seo.js'
+import { etatAcces, ouvrirAcces, acces_valide } from './admin-acces.js'
 import { adminBloquerCompte, adminListComptes, adminListDepots, adminModererDepot, adminSupprimerDepot, deposer, detailDepot, listDepots, monsDepots, supprimerMonDepot, telechargerDepot } from './banque.js'
 
 const iterations = (env) => Number(env.PBKDF2_ITERATIONS) || PBKDF2_ITERATIONS_DEFAULT
@@ -82,11 +84,12 @@ async function currentUser(env, request) {
   const token = getCookie(request, 'sid')
   if (!token) return null
   return env.DB.prepare(
-    `SELECT u.id, u.email, u.name, u.role FROM sessions s JOIN users u ON u.id = s.user_id
+    `SELECT u.id, u.email, u.name, u.role, s.admin_ok_at FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.token_hash = ? AND s.expires_at > ? AND u.bloque = 0`,
   )
     .bind(await sha256(token), Date.now())
     .first()
+  .then((row) => (row ? { id: row.id, email: row.email, name: row.name, role: row.role, gateOk: acces_valide(row.admin_ok_at) } : null))
 }
 
 async function readBody(request) {
@@ -268,7 +271,10 @@ async function route(request, env) {
   if (pathname.startsWith('/api/admin/')) {
     const user = await currentUser(env, request)
     if (!user) return json({ error: 'Connecte-toi pour continuer.' }, 401)
+    if (pathname === '/api/admin/acces' && method === 'GET') return etatAcces(env, user)
+    if (pathname === '/api/admin/acces' && method === 'POST') return ouvrirAcces(request, env, user)
     if (!isAdmin(user)) return json({ error: 'Accès réservé à l’administrateur.' }, 403)
+    if (!user.gateOk) return json({ error: 'Code d’accès administrateur requis.', code: 'acces' }, 403)
     if (pathname === '/api/admin/depots' && method === 'GET') return adminListDepots(env)
     const modDepot = pathname.match(/^\/api\/admin\/depots\/([a-z0-9-]+)$/)
     if (modDepot && method === 'PATCH') return adminModererDepot(modDepot[1], request, env)
@@ -305,6 +311,7 @@ function withSecurityHeaders(res) {
 export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url)
+    if (pathname === '/sitemap.xml') return sitemapXml(env)
     if (pathname.startsWith('/api/')) {
       if (!origineAutorisee(request, env)) return json({ error: 'Origine refusée.' }, 403)
       try {
