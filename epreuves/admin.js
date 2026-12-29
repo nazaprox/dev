@@ -1,3 +1,4 @@
+import { validCoursJson } from './cours-json.js'
 // Routes réservées à l'administrateur (tableau de bord) et routes publiques des cours.
 
 const json = (data, status = 200) =>
@@ -77,7 +78,7 @@ export async function listCours(url, env) {
   const niveau = url.searchParams.get('niveau') ?? 'seconde'
   const matiere = url.searchParams.get('matiere') ?? 'mathematiques'
   const rows = await env.DB.prepare(
-    'SELECT id, titre, niveau, matiere, chapitre, ordre FROM cours WHERE publie = 1 AND niveau = ? AND matiere = ? ORDER BY chapitre, ordre',
+    'SELECT id, titre, niveau, matiere, chapitre, ordre, type FROM cours WHERE publie = 1 AND niveau = ? AND matiere = ? ORDER BY chapitre, ordre',
   )
     .bind(niveau, matiere)
     .all()
@@ -100,7 +101,7 @@ export async function downloadCours(id, user, env) {
 
 export async function adminListCours(env) {
   const rows = await env.DB.prepare(
-    'SELECT id, titre, niveau, matiere, chapitre, ordre, publie, fichier_cle IS NOT NULL AS has_pdf FROM cours ORDER BY niveau, matiere, chapitre, ordre',
+    'SELECT id, titre, niveau, matiere, chapitre, ordre, publie, type, fichier_cle IS NOT NULL AS has_pdf, contenu IS NOT NULL AS has_json, contenu FROM cours ORDER BY niveau, matiere, chapitre, ordre',
   ).all()
   return json({ cours: rows.results })
 }
@@ -109,20 +110,28 @@ export async function adminCreateCours(request, env) {
   const form = await request.formData()
   const { errors, value } = validCours(Object.fromEntries(form.entries()))
   if (errors.length) return json({ errors }, 400)
-  const pdf = form.get('pdf')
-  let key = null
+  const type = form.get('type') === 'json' ? 'json' : 'pdf'
   const id = crypto.randomUUID()
-  if (pdf && pdf.size > 0) {
-    const problem = await validPdf(pdf)
-    if (problem) return json({ errors: [problem] }, 400)
-    key = `cours/${id}.pdf`
-    await env.FILES.put(key, await pdf.arrayBuffer())
+  let key = null
+  let contenu = null
+  if (type === 'json') {
+    const { errors: erreursJson, blocs } = validCoursJson(String(form.get('contenu') ?? ''))
+    if (erreursJson.length) return json({ errors: erreursJson }, 400)
+    contenu = JSON.stringify(blocs)
+  } else {
+    const pdf = form.get('pdf')
+    if (pdf && pdf.size > 0) {
+      const problem = await validPdf(pdf)
+      if (problem) return json({ errors: [problem] }, 400)
+      key = `cours/${id}.pdf`
+      await env.FILES.put(key, await pdf.arrayBuffer())
+    }
   }
-  const publie = key && form.get('publie') === 'on' ? 1 : 0
+  const publie = (key || contenu) && form.get('publie') === 'on' ? 1 : 0
   await env.DB.prepare(
-    'INSERT INTO cours (id, titre, niveau, matiere, chapitre, ordre, fichier_cle, publie, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO cours (id, titre, niveau, matiere, chapitre, ordre, fichier_cle, publie, created_at, type, contenu) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
   )
-    .bind(id, value.titre, value.niveau, value.matiere, value.chapitre, value.ordre, key, publie, Date.now())
+    .bind(id, value.titre, value.niveau, value.matiere, value.chapitre, value.ordre, key, publie, Date.now(), type, contenu)
     .run()
   return json({ id, publie: Boolean(publie) }, 201)
 }
@@ -134,8 +143,15 @@ export async function adminUpdateCours(id, request, env) {
   if (!current) return json({ error: 'Cours introuvable.' }, 404)
   const merged = validCours({ ...current, ...body })
   if (merged.errors.length) return json({ errors: merged.errors }, 400)
+  let contenu = current.contenu
+  if (typeof body.contenu === 'string') {
+    const { errors: erreursJson, blocs } = validCoursJson(body.contenu)
+    if (erreursJson.length) return json({ errors: erreursJson }, 400)
+    contenu = JSON.stringify(blocs)
+    await env.DB.prepare('UPDATE cours SET contenu = ? WHERE id = ?').bind(contenu, id).run()
+  }
   const publie = body.publie === undefined ? current.publie : body.publie ? 1 : 0
-  if (publie && !current.fichier_cle) return json({ errors: ['Ajoute un PDF avant de publier.'] }, 400)
+  if (publie && !current.fichier_cle && !contenu) return json({ errors: ['Ajoute un PDF ou un contenu JSON avant de publier.'] }, 400)
   await env.DB.prepare(
     'UPDATE cours SET titre = ?, niveau = ?, matiere = ?, chapitre = ?, ordre = ?, publie = ? WHERE id = ?',
   )
@@ -262,8 +278,9 @@ export async function adminRoute(request, env, pathname) {
 // Détail d'un cours : visible s'il est publié, ou pour l'administrateur.
 export async function detailCours(id, user, env) {
   const row = await env.DB.prepare(
-    'SELECT id, titre, niveau, matiere, chapitre, ordre, publie, fichier_cle IS NOT NULL AS has_pdf FROM cours WHERE id = ?',
+    'SELECT id, titre, niveau, matiere, chapitre, ordre, publie, type, fichier_cle IS NOT NULL AS has_pdf, contenu FROM cours WHERE id = ?',
   ).bind(id).first()
   if (!row || (!row.publie && !isAdmin(user))) return json({ error: 'Cours introuvable.' }, 404)
-  return json({ cours: row })
+  const { contenu, ...meta } = row
+  return json({ cours: { ...meta, blocs: contenu ? JSON.parse(contenu) : null } })
 }
